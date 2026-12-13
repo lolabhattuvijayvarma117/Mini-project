@@ -5,7 +5,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://jyotishgpt-web.onrender.com/api/$1"
+      "destination": "https://jyotishgpt-web-mmmf.onrender.com/api/$1"
     },
     {
       "source": "/(.*)",
