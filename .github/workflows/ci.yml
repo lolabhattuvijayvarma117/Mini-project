@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.txt
+      - name: Cache GeoNames database
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/geonames
+            backend/data/places.sqlite
+          key: places-sqlite-v1-${{ hashFiles('scripts/build_places.py', 'backend/app/cities.py') }}
+      - name: Build places database if not cached
+        run: |
+          if [ ! -f backend/data/places.sqlite ]; then
+            python scripts/build_places.py --output backend/data/places.sqlite --cache-dir .cache/geonames
+          fi
+      - name: Validate knowledge passages
+        run: python scripts/validate_passages.py
+      - name: Cache RAG model and vector index
+        uses: actions/cache@v4
+        with:
+          path: |
+            backend/data/rag_model
+            backend/data/rag_index.npz
+            backend/data/rag_meta.json
+          key: rag-index-v1-${{ hashFiles('scripts/build_index.py', 'backend/app/exemplars.py', 'backend/app/rag_embedder.py', 'data/passages/*.jsonl') }}
+      - name: Build RAG index
+        run: |
+          if [ ! -f backend/data/rag_index.npz ] || [ ! -f backend/data/rag_model/model_compact.onnx ]; then
+            HF_HUB_DISABLE_XET=1 python scripts/build_index.py
+          fi
+      - name: Lint Python with ruff
+        run: |
+          pip install ruff
+          ruff check backend scripts
+      - name: Run pytest
+        run: python -m pytest backend/tests -v
+      - name: Run RAG evaluation gates
+        run: python scripts/eval_rag.py
+
+  frontend-and-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.txt
+      - name: Cache GeoNames database
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/geonames
+            backend/data/places.sqlite
+          key: places-sqlite-v1-${{ hashFiles('scripts/build_places.py', 'backend/app/cities.py') }}
+      - name: Build places database if not cached
+        run: |
+          if [ ! -f backend/data/places.sqlite ]; then
+            python scripts/build_places.py --output backend/data/places.sqlite --cache-dir .cache/geonames
+          fi
+      - name: Cache RAG model and vector index
+        uses: actions/cache@v4
+        with:
+          path: |
+            backend/data/rag_model
+            backend/data/rag_index.npz
+            backend/data/rag_meta.json
+          key: rag-index-v1-${{ hashFiles('scripts/build_index.py', 'backend/app/exemplars.py', 'backend/app/rag_embedder.py', 'data/passages/*.jsonl') }}
+      - name: Build RAG index
+        run: |
+          if [ ! -f backend/data/rag_index.npz ] || [ ! -f backend/data/rag_model/model_compact.onnx ]; then
+            HF_HUB_DISABLE_XET=1 python scripts/build_index.py
+          fi
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Lint frontend with ESLint
+        working-directory: frontend
+        run: npm run lint
+      - name: Check for hardcoded colors outside design_tokens.json
+        run: python scripts/check_colors.py
+      - name: Scan locale JSON files for forbidden words
+        working-directory: frontend
+        run: npm run scan-locales
+      - name: Run frontend unit tests (Vitest)
+        working-directory: frontend
+        run: npm test
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Run Playwright E2E suite
+        working-directory: frontend
+        run: npm run test:e2e
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build production Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: false
+          tags: jyoti:ci

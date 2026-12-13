@@ -1,0 +1,84 @@
+{
+  "_comment": "Ashtakoota (36-point) lookup tables. Reference: B.V. Raman, 'Muhurtha (Electional Astrology)' and 'Muhurta Chintamani'.",
+  "_todo_notes": [
+    "TODO(Vashya): Regional Panchangs vary slightly on non-identical Vashya pair partial points (0.5 vs 1.0) and Capricorn/Sagittarius 15-deg split; matrix below follows standard B.V. Raman Manava/Chatushpada/Jalachara/Vanachara/Keeta groupings.",
+    "TODO(Gana): Some North Indian texts score Bride-Manushya + Groom-Deva as 6 instead of 5; B.V. Raman directional convention is used below.",
+    "TODO(Tara): Some texts treat Janma Tara (remainder 1) as 1.5 when same nakshatra differs by pada; standard 3/1.5/0 rule for auspicious (1,2,4,6,8,9) vs inauspicious (3,5,7) is used."
+  ],
+  "sign_varna": {
+    "Aries": "Kshatriya", "Leo": "Kshatriya", "Sagittarius": "Kshatriya",
+    "Taurus": "Vaishya", "Virgo": "Vaishya", "Capricorn": "Vaishya",
+    "Gemini": "Shudra", "Libra": "Shudra", "Aquarius": "Shudra",
+    "Cancer": "Brahmin", "Scorpio": "Brahmin", "Pisces": "Brahmin"
+  },
+  "varna_rank": {
+    "Shudra": 1, "Vaishya": 2, "Kshatriya": 3, "Brahmin": 4
+  },
+  "sign_lord": {
+    "Aries": "Mars", "Taurus": "Venus", "Gemini": "Mercury", "Cancer": "Moon",
+    "Leo": "Sun", "Virgo": "Mercury", "Libra": "Venus", "Scorpio": "Mars",
+    "Sagittarius": "Jupiter", "Capricorn": "Saturn", "Aquarius": "Saturn", "Pisces": "Jupiter"
+  },
+  "planetary_friendship": {
+    "Sun":     {"friends": ["Moon", "Mars", "Jupiter"], "neutral": ["Mercury"], "enemies": ["Venus", "Saturn"]},
+    "Moon":    {"friends": ["Sun", "Mercury"], "neutral": ["Mars", "Jupiter", "Venus", "Saturn"], "enemies": []},
+    "Mars":    {"friends": ["Sun", "Moon", "Jupiter"], "neutral": ["Venus", "Saturn"], "enemies": ["Mercury"]},
+    "Mercury": {"friends": ["Sun", "Venus"], "neutral": ["Mars", "Jupiter", "Saturn"], "enemies": ["Moon"]},
+    "Jupiter": {"friends": ["Sun", "Moon", "Mars"], "neutral": ["Saturn"], "enemies": ["Mercury", "Venus"]},
+    "Venus":   {"friends": ["Mercury", "Saturn"], "neutral": ["Mars", "Jupiter"], "enemies": ["Sun", "Moon"]},
+    "Saturn":  {"friends": ["Mercury", "Venus"], "neutral": ["Jupiter"], "enemies": ["Sun", "Moon", "Mars"]}
+  },
+  "vashya_matrix": {
+    "Chatushpada": {"Chatushpada": 2.0, "Manava": 1.0, "Jalachara": 1.0, "Vanachara": 0.5, "Keeta": 0.5},
+    "Manava":      {"Chatushpada": 1.0, "Manava": 2.0, "Jalachara": 0.5, "Vanachara": 0.0, "Keeta": 1.0},
+    "Jalachara":   {"Chatushpada": 1.0, "Manava": 0.5, "Jalachara": 2.0, "Vanachara": 1.0, "Keeta": 1.0},
+    "Vanachara":   {"Chatushpada": 0.5, "Manava": 0.0, "Jalachara": 1.0, "Vanachara": 2.0, "Keeta": 0.0},
+    "Keeta":       {"Chatushpada": 0.5, "Manava": 1.0, "Jalachara": 1.0, "Vanachara": 0.0, "Keeta": 2.0}
+  },
+  "nakshatra_yoni": {
+    "Ashwini": "Horse", "Bharani": "Elephant", "Krittika": "Sheep",
+    "Rohini": "Serpent", "Mrigashira": "Serpent", "Ardra": "Dog",
+    "Punarvasu": "Cat", "Pushya": "Sheep", "Ashlesha": "Cat",
+    "Magha": "Rat", "Purva Phalguni": "Rat", "Uttara Phalguni": "Cow",
+    "Hasta": "Buffalo", "Chitra": "Tiger", "Swati": "Buffalo",
+    "Vishakha": "Tiger", "Anuradha": "Deer", "Jyeshtha": "Deer",
+    "Mula": "Dog", "Purva Ashadha": "Monkey", "Uttara Ashadha": "Mongoose",
+    "Shravana": "Monkey", "Dhanishta": "Lion", "Shatabhisha": "Horse",
+    "Purva Bhadrapada": "Lion", "Uttara Bhadrapada": "Cow", "Revati": "Elephant"
+  },
+  "yoni_enemies": [
+    ["Cow", "Tiger"], ["Elephant", "Lion"], ["Horse", "Buffalo"],
+    ["Dog", "Deer"], ["Rat", "Cat"], ["Serpent", "Mongoose"], ["Sheep", "Monkey"]
+  ],
+  "yoni_friendly": [
+    ["Horse", "Deer"], ["Elephant", "Monkey"], ["Sheep", "Cow"],
+    ["Dog", "Rat"], ["Cat", "Deer"], ["Tiger", "Lion"]
+  ],
+  "nakshatra_gana": {
+    "Ashwini": "Deva", "Bharani": "Manushya", "Krittika": "Rakshasa",
+    "Rohini": "Manushya", "Mrigashira": "Deva", "Ardra": "Manushya",
+    "Punarvasu": "Deva", "Pushya": "Deva", "Ashlesha": "Rakshasa",
+    "Magha": "Rakshasa", "Purva Phalguni": "Manushya", "Uttara Phalguni": "Manushya",
+    "Hasta": "Deva", "Chitra": "Rakshasa", "Swati": "Deva",
+    "Vishakha": "Rakshasa", "Anuradha": "Deva", "Jyeshtha": "Rakshasa",
+    "Mula": "Rakshasa", "Purva Ashadha": "Manushya", "Uttara Ashadha": "Manushya",
+    "Shravana": "Deva", "Dhanishta": "Rakshasa", "Shatabhisha": "Rakshasa",
+    "Purva Bhadrapada": "Manushya", "Uttara Bhadrapada": "Manushya", "Revati": "Deva"
+  },
+  "gana_matrix": {
+    "Deva":     {"Deva": 6, "Manushya": 6, "Rakshasa": 1},
+    "Manushya": {"Deva": 5, "Manushya": 6, "Rakshasa": 0},
+    "Rakshasa": {"Deva": 0, "Manushya": 0, "Rakshasa": 6}
+  },
+  "nakshatra_nadi": {
+    "Ashwini": "Adi", "Bharani": "Madhya", "Krittika": "Antya",
+    "Rohini": "Antya", "Mrigashira": "Madhya", "Ardra": "Adi",
+    "Punarvasu": "Adi", "Pushya": "Madhya", "Ashlesha": "Antya",
+    "Magha": "Antya", "Purva Phalguni": "Madhya", "Uttara Phalguni": "Adi",
+    "Hasta": "Adi", "Chitra": "Madhya", "Swati": "Antya",
+    "Vishakha": "Antya", "Anuradha": "Madhya", "Jyeshtha": "Adi",
+    "Mula": "Adi", "Purva Ashadha": "Madhya", "Uttara Ashadha": "Antya",
+    "Shravana": "Antya", "Dhanishta": "Madhya", "Shatabhisha": "Adi",
+    "Purva Bhadrapada": "Adi", "Uttara Bhadrapada": "Madhya", "Revati": "Antya"
+  }
+}

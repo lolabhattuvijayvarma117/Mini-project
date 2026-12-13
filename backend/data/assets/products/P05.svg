@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" role="img" aria-label="Pocket planner">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FBF6EC"/><stop offset="1" stop-color="#F1E4CC"/></linearGradient></defs>
+  <rect width="240" height="180" fill="url(#bg)"/>
+  <ellipse cx="120" cy="150" rx="78" ry="8" fill="#D8C8A8" opacity="0.6"/>
+  <rect x="64" y="24" width="112" height="132" rx="6" fill="#1B2A41"/>
+  <rect x="72" y="32" width="96" height="116" rx="3" fill="#FFFDF8"/>
+  <rect x="72" y="32" width="96" height="26" fill="#B7791F"/>
+  <text x="120" y="50" font-size="13" font-family="Arial, sans-serif" font-weight="700" text-anchor="middle" fill="#FFFDF8">2027</text>
+  <g stroke="#E2C58F" stroke-width="1">
+    <line x1="80" y1="74" x2="160" y2="74"/><line x1="80" y1="90" x2="160" y2="90"/>
+    <line x1="80" y1="106" x2="160" y2="106"/><line x1="80" y1="122" x2="160" y2="122"/>
+    <line x1="80" y1="138" x2="160" y2="138"/>
+  </g>
+  <g fill="#C9CED6">
+    <rect x="57" y="40" width="8" height="5" rx="2"/><rect x="57" y="80" width="8" height="5" rx="2"/><rect x="57" y="120" width="8" height="5" rx="2"/>
+  </g>
+  <rect x="150" y="60" width="0" height="0"/>
+</svg>

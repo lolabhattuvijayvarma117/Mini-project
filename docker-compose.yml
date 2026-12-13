@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: jyoti
+      POSTGRES_USER: jyoti
+      POSTGRES_PASSWORD: jyoti_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jyoti"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql://jyoti:jyoti_dev_password@postgres:5432/jyoti
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-change-me}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-sonnet-5-5}
+      LLM_DAILY_CALL_CAP: ${LLM_DAILY_CALL_CAP:-500}
+      CORS_ORIGINS: http://localhost:8000,http://127.0.0.1:8000
+
+volumes:
+  pgdata:

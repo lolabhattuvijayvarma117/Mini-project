@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" role="img" aria-label="Brass diya lamp">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FBF6EC"/><stop offset="1" stop-color="#F1E4CC"/></linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8C170"/><stop offset="1" stop-color="#9A6B1E"/></linearGradient>
+    <radialGradient id="flame" cx="0.5" cy="0.7" r="0.6"><stop offset="0" stop-color="#FFF3C4"/><stop offset="0.5" stop-color="#FDBA34"/><stop offset="1" stop-color="#E8590C"/></radialGradient>
+  </defs>
+  <rect width="240" height="180" fill="url(#bg)"/>
+  <ellipse cx="120" cy="150" rx="90" ry="10" fill="#D8C8A8" opacity="0.6"/>
+  <path d="M62 112 Q120 170 178 112 Q178 128 120 138 Q62 128 62 112 Z" fill="url(#brass)" stroke="#7A5418" stroke-width="1.5"/>
+  <ellipse cx="120" cy="112" rx="58" ry="14" fill="#F3D88E" stroke="#7A5418" stroke-width="1.5"/>
+  <ellipse cx="120" cy="112" rx="30" ry="6" fill="#8A6010" opacity="0.5"/>
+  <path d="M120 98 C108 80 114 66 120 50 C126 66 132 80 120 98 Z" fill="url(#flame)"/>
+  <path d="M120 96 C114 84 116 74 120 66 C124 74 126 84 120 96 Z" fill="#FFF8DC" opacity="0.9"/>
+</svg>

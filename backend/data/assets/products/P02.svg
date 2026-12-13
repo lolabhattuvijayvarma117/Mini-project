@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" role="img" aria-label="Sri Yantra print">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FBF6EC"/><stop offset="1" stop-color="#F1E4CC"/></linearGradient></defs>
+  <rect width="240" height="180" fill="url(#bg)"/>
+  <rect x="62" y="16" width="116" height="148" rx="6" fill="#FFFDF8" stroke="#B7791F" stroke-width="4"/>
+  <rect x="70" y="24" width="100" height="132" fill="#FFF8EA" stroke="#E2C58F" stroke-width="1"/>
+  <g fill="none" stroke="#B7791F" stroke-width="1.3" stroke-linejoin="round">
+    <polygon points="120,40 176,136 64,136"/>
+    <polygon points="120,58 166,130 74,130"/>
+    <polygon points="120,122 88,66 152,66"/>
+    <polygon points="120,110 97,72 143,72"/>
+    <polygon points="120,84 111,104 129,104" fill="#B7791F" fill-opacity="0.25"/>
+    <circle cx="120" cy="90" r="50" stroke="#E2C58F"/>
+    <circle cx="120" cy="90" r="38" stroke="#E2C58F"/>
+  </g>
+  <circle cx="120" cy="90" r="3" fill="#B7791F"/>
+</svg>
