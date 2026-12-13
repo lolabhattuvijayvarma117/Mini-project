@@ -81,7 +81,7 @@ def get_settings() -> Settings:
         smtp_port=int(os.environ.get("SMTP_PORT", "587")),
         smtp_user=os.environ.get("SMTP_USER", "").strip(),
         smtp_password=os.environ.get("SMTP_PASSWORD", "").strip(),
-        smtp_from=os.environ.get("SMTP_FROM", "orders@jyoti.local").strip(),
+        smtp_from=os.environ.get("SMTP_FROM", "orders@jyotishgpt.local").strip(),
         resend_api_key=os.environ.get("RESEND_API_KEY", "").strip(),
         razorpay_key_id=os.environ.get("RAZORPAY_KEY_ID", "").strip(),
         razorpay_key_secret=os.environ.get("RAZORPAY_KEY_SECRET", "").strip(),

@@ -26,7 +26,7 @@ class _KundliPDF(FPDF):
         self.set_text_color(110, 118, 132)
         self.cell(
             0, 8,
-            _safe(f"Jyoti is an AI astrologer. For reflection and education only, not medical, legal or financial advice. | Page {self.page_no()}"),
+            _safe(f"JyotishGPT is an AI astrologer. For reflection and education only, not medical, legal or financial advice. | Page {self.page_no()}"),
             align="C",
         )
 
@@ -42,7 +42,7 @@ def build_kundli_pdf(chart: dict, all_rules: list[dict], doshas: list[dict] | No
     pdf.set_xy(14, 13)
     pdf.set_font("Helvetica", "B", 16)
     pdf.set_text_color(217, 178, 109)
-    pdf.cell(0, 8, _safe("Jyoti - Sidereal Kundli Report"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 8, _safe("JyotishGPT - Sidereal Kundli Report"), new_x="LMARGIN", new_y="NEXT")
     pdf.set_x(14)
     pdf.set_font("Helvetica", "", 10)
     pdf.set_text_color(243, 239, 230)

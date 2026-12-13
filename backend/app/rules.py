@@ -65,13 +65,13 @@ def _contains_word(text: str, words: list[str]) -> bool:
 
 REFERRAL_MESSAGE = (
     "This question is about health, law, money decisions or personal safety. "
-    "Jyoti cannot answer it. Please speak with a qualified professional. "
+    "JyotishGPT cannot answer it. Please speak with a qualified professional. "
     "If you are in danger or feel unsafe, contact your local emergency number."
 )
 
 REFERRAL_MESSAGE_HI = (
     "यह प्रश्न स्वास्थ्य, कानून, वित्तीय निवेश या व्यक्तिगत सुरक्षा से जुड़ा है। "
-    "ज्योति इसका उत्तर नहीं दे सकती। कृपया किसी योग्य विशेषज्ञ से परामर्श लें। "
+    "JyotishGPT इसका उत्तर नहीं दे सकता। कृपया किसी योग्य विशेषज्ञ से परामर्श लें। "
     "यदि आप किसी खतरे में हैं या असुरक्षित महसूस कर रहे हैं, तो अपने स्थानीय आपातकालीन नंबर पर संपर्क करें।"
 )
 

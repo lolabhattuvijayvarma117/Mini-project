@@ -278,7 +278,7 @@ def create_app() -> FastAPI:
     )
     db_mod.init_db(settings.database_url)
 
-    app = FastAPI(title="Jyoti API", version="1.0.0")
+    app = FastAPI(title="JyotishGPT API", version="1.0.0")
     app.add_middleware(security.MaxBodySizeMiddleware, max_bytes=65536)
     app.add_middleware(security.SecurityHeadersMiddleware)
     app.add_middleware(GZipMiddleware, minimum_size=500)
@@ -414,7 +414,7 @@ def create_app() -> FastAPI:
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="jyoti_kundli_{safe}.pdf"'},
+            headers={"Content-Disposition": f'attachment; filename="jyotishgpt_kundli_{safe}.pdf"'},
         )
 
     @app.post("/api/chat")

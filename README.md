@@ -1,4 +1,4 @@
-# Jyoti — AI Vedic Astrology & Kundli Platform
+# JyotishGPT — AI Vedic Astrology & Kundli Platform
 
 A production monorepo pairing a **React + TypeScript** frontend with a **FastAPI + SQLAlchemy** backend powered by `pyswisseph` (Lahiri ayanamsha, built-in Moshier ephemeris).
 
@@ -80,7 +80,7 @@ npm run test:e2e
    ```bash
    docker compose up --build
    ```
-2. Or deploy on Render using `render.yaml` (`jyoti-web` Docker service + linked `jyoti-db` PostgreSQL database). Set secret env vars (`ADMIN_TOKEN`, `ANTHROPIC_API_KEY`, `RAZORPAY_*`, `OWNER_EMAIL`, email provider credentials) in the host environment—never commit them.
+2. Or deploy on Render using `render.yaml` (`jyotishgpt-web` Docker service + linked `jyotishgpt-db` PostgreSQL database). Set secret env vars (`ADMIN_TOKEN`, `ANTHROPIC_API_KEY`, `RAZORPAY_*`, `OWNER_EMAIL`, email provider credentials) in the host environment—never commit them.
 
 ## Environment Variables (see `.env.example`)
 
@@ -102,4 +102,4 @@ npm run test:e2e
 
 ## Disclaimer
 
-Jyoti is an AI astrologer. For reflection and education only, not medical, legal or financial advice.
+JyotishGPT is an AI astrologer. For reflection and education only, not medical, legal or financial advice.

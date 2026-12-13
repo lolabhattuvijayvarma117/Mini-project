@@ -1,7 +1,7 @@
 [project]
-name = "jyoti"
+name = "jyotishgpt"
 version = "1.0.0"
-description = "Jyoti — Conversation-first Vedic astrology companion"
+description = "JyotishGPT — Conversation-first Vedic astrology companion"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi==0.165.0",

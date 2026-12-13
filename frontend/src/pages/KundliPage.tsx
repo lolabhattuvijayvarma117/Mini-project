@@ -30,7 +30,7 @@ export function KundliPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `jyoti_kundli_${chart.name.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
+      a.download = `jyotishgpt_kundli_${chart.name.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
       a.click();
       URL.revokeObjectURL(url);
     } finally {

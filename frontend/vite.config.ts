@@ -12,7 +12,7 @@ function designTokensPlugin(): Plugin {
   const virtualId = "virtual:tokens.css";
   const resolvedId = "\0" + virtualId;
   return {
-    name: "jyoti-design-tokens",
+    name: "jyotishgpt-design-tokens",
     transformIndexHtml(html) {
       const t = JSON.parse(fs.readFileSync(tokensPath, "utf-8"));
       return {

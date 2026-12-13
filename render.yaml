@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: jyoti-web
+    name: jyotishgpt-web
     runtime: docker
     plan: free
     healthCheckPath: /api/health
@@ -9,7 +9,7 @@ services:
         value: production
       - key: DATABASE_URL
         fromDatabase:
-          name: jyoti-db
+          name: jyotishgpt-db
           property: connectionString
       - key: ADMIN_TOKEN
         generateValue: true
@@ -47,5 +47,5 @@ services:
         value: "365"
 
 databases:
-  - name: jyoti-db
+  - name: jyotishgpt-db
     plan: free

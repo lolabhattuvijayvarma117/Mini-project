@@ -1,5 +1,5 @@
 {
-  "brand": "Jyoti",
+  "brand": "JyotishGPT",
   "tagline": "Ask the stars. See the sources.",
   "nav": {
     "home": "Home",
@@ -14,7 +14,7 @@
     "menuToggle": "Toggle navigation menu"
   },
   "footer": {
-    "disclaimer": "Jyoti is an AI astrologer. For reflection and education only, not medical, legal or financial advice.",
+    "disclaimer": "JyotishGPT is an AI astrologer. For reflection and education only, not medical, legal or financial advice.",
     "attributionPrefix": "Place data from",
     "attributionGeoNames": "GeoNames (geonames.org)",
     "attributionMiddle": ", licensed",
@@ -23,7 +23,7 @@
     "terms": "Terms"
   },
   "onboarding": {
-    "title": "Welcome to Jyoti",
+    "title": "Welcome to JyotishGPT",
     "subtitle": "Set up your birth chart in three quick steps.",
     "step1Title": "Step 1 of 3 · Choose language",
     "step2Title": "Step 2 of 3 · Birth details",
@@ -61,15 +61,15 @@
     "invalidLat": "Enter a valid latitude between -90 and 90.",
     "invalidLon": "Enter a valid longitude between -180 and 180.",
     "invalidTz": "Enter a valid IANA timezone (e.g. Asia/Kolkata).",
-    "migrationWarning": "Please pick your birth place again so Jyoti can update your saved coordinates.",
+    "migrationWarning": "Please pick your birth place again so JyotishGPT can update your saved coordinates.",
     "pickPlaceAction": "Pick place",
     "pickPlaceRequired": "Please select a place of birth."
   },
   "home": {
-    "heroTitle": "Jyoti",
+    "heroTitle": "JyotishGPT",
     "heroSub": "Conversation-first Vedic astrology grounded in verifiable rules and sidereal calculations.",
     "startOnboarding": "Set up birth details",
-    "openChat": "Ask Jyoti",
+    "openChat": "Ask JyotishGPT",
     "stats": {
       "cities": "Places",
       "rules": "Rules",
@@ -78,9 +78,9 @@
     },
     "chartReady": "Active profile",
     "noProfile": "Enter your birth details once to unlock your personalized Kundli, rule-cited chat, horoscope, and dasha timeline.",
-    "toolsHeading": "Explore Jyoti",
+    "toolsHeading": "Explore JyotishGPT",
     "cards": {
-      "chatTitle": "Ask Jyoti",
+      "chatTitle": "Ask JyotishGPT",
       "chatDesc": "Multi-turn Vedic astrology chat in English and Hindi with rule citations.",
       "horoscopeTitle": "Daily Horoscope",
       "horoscopeDesc": "Today and tomorrow outlooks across all 12 Raashis from Moon transit.",
@@ -97,7 +97,7 @@
     }
   },
   "chat": {
-    "title": "Ask Jyoti",
+    "title": "Ask JyotishGPT",
     "subtitle": "Every reading is grounded in your sidereal birth chart and cites its matching rule IDs.",
     "newChat": "New chat",
     "placeholder": "Ask about your career, relationships, study, travel, or timing...",
@@ -110,7 +110,7 @@
     "expandRuleHint": "Show rule details",
     "relatedItems": "Related items",
     "unknownTimeNotice": "No exact birth time was entered, so noon (12:00) is used and house placements are approximate.",
-    "setupFirst": "Please enter your birth details first so Jyoti can calculate your chart.",
+    "setupFirst": "Please enter your birth details first so JyotishGPT can calculate your chart.",
     "setupBtn": "Enter birth details",
     "topicsTitle": "Choose a topic or type your own question"
   },
@@ -247,9 +247,9 @@
   },
   "privacy": {
     "title": "Privacy Policy",
-    "intro": "Jyoti respects your privacy. Birth details, chat history, and cart items stay in your browser's local storage until you clear them.",
+    "intro": "JyotishGPT respects your privacy. Birth details, chat history, and cart items stay in your browser's local storage until you clear them.",
     "points": [
-      "Your birth details and chat questions are sent to the Jyoti server to compute sidereal chart placements and retrieve matching rules.",
+      "Your birth details and chat questions are sent to the JyotishGPT server to compute sidereal chart placements and retrieve matching rules.",
       "Questions may be processed by an external AI service provider to compose rule-grounded answers.",
       "Shop checkout details (name, phone, email, delivery address, items, and order total) are stored on the server solely to confirm and fulfil your order.",
       "You can remove all locally stored birth details, chat messages, and cart items anytime using 'Delete my data' on the Profile page."
@@ -261,10 +261,10 @@
   },
   "terms": {
     "title": "Terms of Use",
-    "intro": "Jyoti is an AI astrologer intended strictly for education, cultural exploration, and personal reflection.",
+    "intro": "JyotishGPT is an AI astrologer intended strictly for education, cultural exploration, and personal reflection.",
     "points": [
       "Readings describe traditional astrological patterns as tendencies, never guaranteed outcomes or predictions.",
-      "Jyoti does not provide medical, legal, psychological, or financial investment advice. Always consult qualified professionals for health, legal, or financial decisions.",
+      "JyotishGPT does not provide medical, legal, psychological, or financial investment advice. Always consult qualified professionals for health, legal, or financial decisions.",
       "Shop orders placed without online payment are order requests; the shop owner will confirm availability and delivery directly."
     ],
     "operatorHeading": "Shop & Legal Information",

@@ -49,7 +49,7 @@ def compose_order_emails(order_dict: dict) -> tuple[str, str, str, str]:
         if payment_id
         else "Payment Status: Order Request (no online payment taken)\n"
     )
-    owner_subject = f"New Jyoti Order {ref} (INR {order_dict['total']})"
+    owner_subject = f"New JyotishGPT Order {ref} (INR {order_dict['total']})"
     owner_body = (
         f"Reference: {ref}\n"
         f"Order ID: {order_dict['id']}\n"
@@ -63,7 +63,7 @@ def compose_order_emails(order_dict: dict) -> tuple[str, str, str, str]:
         f"Email: {order_dict['email']}\n"
         f"Address: {order_dict['address']}\n"
     )
-    cust_subject = f"Jyoti Order Confirmation - {ref}"
+    cust_subject = f"JyotishGPT Order Confirmation - {ref}"
     if payment_id:
         cust_footer = (
             f"Payment received (Payment ID: {payment_id}).\n"
