@@ -12,7 +12,11 @@ WORKDIR /app
 RUN addgroup --system app && adduser --system --ingroup app appuser
 
 COPY backend/requirements.txt ./backend/requirements.txt
-RUN pip install --no-cache-dir -r backend/requirements.txt
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && pip install --no-cache-dir -r backend/requirements.txt \
+    && apt-get purge -y --auto-remove gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY backend/ ./backend/
 COPY data/ ./data/
