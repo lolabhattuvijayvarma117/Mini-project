@@ -55,9 +55,15 @@ class Settings:
 
 def get_settings() -> Settings:
     env_name = os.environ.get("ENVIRONMENT", "development").strip().lower() or "development"
-    raw_db = os.environ.get("DATABASE_URL", "").strip()
+    raw_db = (
+        os.environ.get("DATABASE_URL", "").strip()
+        or os.environ.get("POSTGRES_URL", "").strip()
+        or os.environ.get("STORAGE_POSTGRES_URL", "").strip()
+        or os.environ.get("POSTGRES_PRISMA_URL", "").strip()
+    )
     db_configured = bool(raw_db)
-    db_url = normalize_database_url(raw_db) if raw_db else "sqlite:///./jyoti_orders.db"
+    default_sqlite = "sqlite:////tmp/jyoti_orders.db" if os.environ.get("VERCEL") else "sqlite:///./jyoti_orders.db"
+    db_url = normalize_database_url(raw_db) if raw_db else default_sqlite
 
     raw_origins = os.environ.get("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
     origins = [o.strip() for o in raw_origins.split(",") if o.strip()]
