@@ -23,35 +23,20 @@ jobs:
           path: |
             .cache/geonames
             backend/data/places.sqlite
-          key: places-sqlite-v1-${{ hashFiles('scripts/build_places.py', 'backend/app/cities.py') }}
+          key: places-sqlite-v2-${{ hashFiles('scripts/build_places.py', 'backend/app/cities.py') }}
       - name: Build places database if not cached
         run: |
           if [ ! -f backend/data/places.sqlite ]; then
-            python scripts/build_places.py --output backend/data/places.sqlite --cache-dir .cache/geonames
+            python scripts/build_places.py --output backend/data/places.sqlite --cache-dir .cache/geonames --min-places 100000
           fi
-      - name: Validate knowledge passages
+      - name: Validate optional passages
         run: python scripts/validate_passages.py
-      - name: Cache RAG model and vector index
-        uses: actions/cache@v4
-        with:
-          path: |
-            backend/data/rag_model
-            backend/data/rag_index.npz
-            backend/data/rag_meta.json
-          key: rag-index-v1-${{ hashFiles('scripts/build_index.py', 'backend/app/exemplars.py', 'backend/app/rag_embedder.py', 'data/passages/*.jsonl') }}
-      - name: Build RAG index
-        run: |
-          if [ ! -f backend/data/rag_index.npz ] || [ ! -f backend/data/rag_model/model_compact.onnx ]; then
-            HF_HUB_DISABLE_XET=1 python scripts/build_index.py
-          fi
       - name: Lint Python with ruff
         run: |
           pip install ruff
           ruff check backend scripts
-      - name: Run pytest
+      - name: Run pytest (includes fake-client LLM & safety regression suite)
         run: python -m pytest backend/tests -v
-      - name: Run RAG evaluation gates
-        run: python scripts/eval_rag.py
 
   frontend-and-e2e:
     runs-on: ubuntu-latest
@@ -73,24 +58,11 @@ jobs:
           path: |
             .cache/geonames
             backend/data/places.sqlite
-          key: places-sqlite-v1-${{ hashFiles('scripts/build_places.py', 'backend/app/cities.py') }}
+          key: places-sqlite-v2-${{ hashFiles('scripts/build_places.py', 'backend/app/cities.py') }}
       - name: Build places database if not cached
         run: |
           if [ ! -f backend/data/places.sqlite ]; then
-            python scripts/build_places.py --output backend/data/places.sqlite --cache-dir .cache/geonames
-          fi
-      - name: Cache RAG model and vector index
-        uses: actions/cache@v4
-        with:
-          path: |
-            backend/data/rag_model
-            backend/data/rag_index.npz
-            backend/data/rag_meta.json
-          key: rag-index-v1-${{ hashFiles('scripts/build_index.py', 'backend/app/exemplars.py', 'backend/app/rag_embedder.py', 'data/passages/*.jsonl') }}
-      - name: Build RAG index
-        run: |
-          if [ ! -f backend/data/rag_index.npz ] || [ ! -f backend/data/rag_model/model_compact.onnx ]; then
-            HF_HUB_DISABLE_XET=1 python scripts/build_index.py
+            python scripts/build_places.py --output backend/data/places.sqlite --cache-dir .cache/geonames --min-places 100000
           fi
       - name: Install frontend dependencies
         working-directory: frontend

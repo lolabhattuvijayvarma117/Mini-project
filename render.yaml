@@ -11,14 +11,52 @@ services:
         fromDatabase:
           name: jyotishgpt-db
           property: connectionString
+      - key: REDIS_URL
+        sync: false
       - key: ADMIN_TOKEN
         generateValue: true
+      - key: LLM_PROVIDER_ORDER
+        value: gemini,groq,openrouter,ollama,anthropic
+      - key: LLM_MODE
+        value: context
+      - key: GUARD_MODE
+        value: keyword
+      - key: GUARD_MODEL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: GEMINI_DAILY_CAP
+        value: "500"
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        sync: false
+      - key: GROQ_DAILY_CAP
+        value: "500"
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_MODEL
+        sync: false
+      - key: OPENROUTER_DAILY_CAP
+        value: "500"
+      - key: OLLAMA_BASE_URL
+        sync: false
+      - key: OLLAMA_MODEL
+        sync: false
+      - key: OLLAMA_DAILY_CAP
+        value: "5000"
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: CLAUDE_MODEL
-        value: claude-sonnet-5-5
+        sync: false
+      - key: ANTHROPIC_DAILY_CAP
+        value: "500"
       - key: LLM_DAILY_CALL_CAP
         value: "500"
+      - key: MAX_MESSAGES_PER_SESSION
+        value: "40"
       - key: RAZORPAY_KEY_ID
         sync: false
       - key: RAZORPAY_KEY_SECRET

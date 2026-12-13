@@ -35,7 +35,7 @@ def validate_directory(passages_dir: Path) -> list[str]:
 
     files = sorted(passages_dir.glob("*.jsonl"))
     if not files:
-        return [f"No .jsonl files found in {passages_dir}"]
+        return []
 
     seen_ids: dict[str, str] = {}
     total = 0

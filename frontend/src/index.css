@@ -522,6 +522,13 @@ h1, h2, h3, h4 {
   color: var(--text);
 }
 
+.alert-calm {
+  background: color-mix(in srgb, var(--outline-green) 18%, var(--surface));
+  border-color: var(--outline-green);
+  border-left: 4px solid var(--outline-green);
+  color: var(--text);
+}
+
 /* Responsive Data Table */
 .table-wrapper {
   width: 100%;
@@ -629,6 +636,32 @@ table.data-table tr:last-child td {
   display: flex;
   gap: 10px;
   align-items: center;
+}
+
+.chat-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.chat-action-btn {
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.chat-action-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
 }
 
 /* Dasha & Horoscope Bars */

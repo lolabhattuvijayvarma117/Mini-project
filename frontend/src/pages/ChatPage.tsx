@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, TopicItem } from "../api/client";
-import { RuleChips, RulesUsedPanel, SourcesSection } from "../components/RuleChips";
+import { api, ChatReply, TopicItem } from "../api/client";
+import { ChartBasisChips } from "../components/ChartBasisChips";
 import { StoredChatMessage, useApp } from "../context/AppContext";
+
+function buildSummary(messages: StoredChatMessage[]): string {
+  if (messages.length <= 6) return "";
+  const older = messages.slice(0, -6);
+  const snippet = older
+    .map((m) => `${m.role === "user" ? "Q" : "A"}: ${m.content.replace(/\s+/g, " ").trim().slice(0, 90)}`)
+    .join(" | ");
+  return snippet.slice(0, 580);
+}
 
 export function ChatPage() {
   const {
@@ -13,8 +22,6 @@ export function ChatPage() {
     setOnboardingOpen,
     chatMessages,
     setChatMessages,
-    latestTopics,
-    setLatestTopics,
     clearChat,
     addToCart,
   } = useApp();
@@ -22,8 +29,12 @@ export function ChatPage() {
   const [topics, setTopics] = useState<TopicItem[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [streamingContent, setStreamingContent] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [failedText, setFailedText] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     api.getTopics(lang).then((res) => setTopics(res.topics)).catch(() => {});
@@ -31,48 +42,139 @@ export function ChatPage() {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [chatMessages, sending]);
+  }, [chatMessages, sending, streamingContent]);
 
-  const sendMessage = async (text: string) => {
-    const clean = text.trim();
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  const stopGenerating = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    if (streamingContent.trim()) {
+      const partial = streamingContent.trim();
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: "assistant",
+          content: partial,
+          reply: { role: "assistant", content: partial, chips: [] },
+        },
+      ]);
+    }
+    setStreamingContent("");
+    setSending(false);
+  };
+
+  const sendMessage = async (text: string, opts?: { skipAppendUser?: boolean }) => {
+    const clean = text.trim().slice(0, 500);
     if (!clean || !birth || sending) return;
     setError(null);
-    setInput("");
+    setFailedText(null);
+    if (!opts?.skipAppendUser) {
+      setInput("");
+    }
 
-    const userMsg: StoredChatMessage = {
-      id: `u-${Date.now()}`,
-      role: "user",
-      content: clean,
-    };
-    const prior = chatMessages
+    const baseMessages = opts?.skipAppendUser
+      ? chatMessages
+      : [
+          ...chatMessages,
+          {
+            id: `u-${Date.now()}`,
+            role: "user" as const,
+            content: clean,
+          },
+        ];
+
+    const historyMessages = opts?.skipAppendUser ? chatMessages.slice(0, -1) : chatMessages;
+    const prior = historyMessages
       .slice(-6)
       .map((m) => ({ role: m.role, content: m.content.slice(0, 500) }));
-    setChatMessages((prev) => [...prev, userMsg]);
-    setSending(true);
+    const summary = buildSummary(historyMessages);
 
+    if (!opts?.skipAppendUser) {
+      setChatMessages(baseMessages);
+    }
+
+    setSending(true);
+    setStreamingContent("");
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    let assembled = "";
     try {
-      const reply = await api.sendChat({
-        birth,
-        message: clean,
-        history: prior,
-        latest_topics: latestTopics,
-        lang,
-      });
-      if (reply.latest_topics) {
-        setLatestTopics(reply.latest_topics);
-      }
-      const botMsg: StoredChatMessage = {
-        id: `a-${Date.now()}`,
-        role: "assistant",
-        content: reply.content,
-        reply,
-      };
-      setChatMessages((prev) => [...prev, botMsg]);
+      await api.streamChat(
+        {
+          birth,
+          message: clean,
+          history: prior,
+          summary: summary || undefined,
+          lang,
+        },
+        {
+          signal: controller.signal,
+          onDelta: (delta) => {
+            assembled += delta;
+            setStreamingContent(assembled);
+          },
+          onReplace: (content) => {
+            assembled = content;
+            setStreamingContent(content);
+          },
+          onDone: (reply: ChatReply) => {
+            const finalText = reply.content || assembled;
+            const botMsg: StoredChatMessage = {
+              id: `a-${Date.now()}`,
+              role: "assistant",
+              content: finalText,
+              reply: { ...reply, content: finalText },
+            };
+            setChatMessages((prev) => [...prev, botMsg]);
+            setStreamingContent("");
+          },
+        }
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not reach server.");
+      if ((err as Error)?.name === "AbortError") {
+        return;
+      }
+      const status = (err as Error & { status?: number })?.status;
+      if (status === 429) {
+        setError(t.chat.rateLimited);
+      } else {
+        setError(t.chat.tryAgainShortly);
+      }
+      setFailedText(clean);
+      setStreamingContent("");
     } finally {
+      abortRef.current = null;
       setSending(false);
     }
+  };
+
+  const handleCopy = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => {
+        setCopiedId((cur) => (cur === id ? null : cur));
+      }, 2000);
+    } catch {
+      /* clipboard permission denied or unavailable */
+    }
+  };
+
+  const handleNewChat = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setSending(false);
+    setStreamingContent("");
+    setError(null);
+    setFailedText(null);
+    clearChat();
   };
 
   if (!birth) {
@@ -94,7 +196,7 @@ export function ChatPage() {
           <h1 style={{ marginBottom: 4 }}>{t.chat.title}</h1>
           <p className="muted" style={{ margin: 0 }}>{t.chat.subtitle}</p>
         </div>
-        <button type="button" className="btn" onClick={clearChat}>
+        <button type="button" className="btn" onClick={handleNewChat}>
           {t.chat.newChat}
         </button>
       </div>
@@ -137,23 +239,18 @@ export function ChatPage() {
             {m.role === "user" ? (
               <div>{m.content}</div>
             ) : m.reply?.is_referral ? (
-              <div className="alert alert-danger" style={{ marginBottom: 0 }}>
-                {m.reply.content}
-              </div>
-            ) : m.reply?.suggestions ? (
               <div>
-                <p style={{ marginTop: 0 }}>{m.reply.content}</p>
-                <div className="chip-row">
-                  {m.reply.suggestions.map((sug) => (
-                    <button
-                      key={sug}
-                      type="button"
-                      className="chip-btn"
-                      onClick={() => void sendMessage(sug)}
-                    >
-                      {sug}
-                    </button>
-                  ))}
+                <div className="alert alert-calm" style={{ marginBottom: 0 }}>
+                  {m.reply.content}
+                </div>
+                <div className="chat-actions">
+                  <button
+                    type="button"
+                    className="chat-action-btn"
+                    onClick={() => void handleCopy(m.id, m.reply?.content || m.content)}
+                  >
+                    {copiedId === m.id ? t.chat.copied : t.chat.copy}
+                  </button>
                 </div>
               </div>
             ) : (
@@ -163,14 +260,27 @@ export function ChatPage() {
                     {w}
                   </div>
                 ))}
-                {(m.reply?.sentences || []).map((s, idx) => (
-                  <div key={idx} className="sentence-card">
-                    <div>{s.text}</div>
-                    <RuleChips ruleIds={s.rule_ids} rules={m.reply?.picked} />
+
+                <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.65 }}>
+                  {m.reply?.content || m.content}
+                </div>
+
+                {m.reply?.suggestions && m.reply.suggestions.length > 0 && (
+                  <div className="chip-row" style={{ marginTop: 12 }}>
+                    {m.reply.suggestions.map((sug) => (
+                      <button
+                        key={sug}
+                        type="button"
+                        className="chip-btn"
+                        onClick={() => void sendMessage(sug)}
+                      >
+                        {sug}
+                      </button>
+                    ))}
                   </div>
-                ))}
-                {m.reply?.picked && <RulesUsedPanel rules={m.reply.picked} />}
-                <SourcesSection sources={m.reply?.sources} />
+                )}
+
+                <ChartBasisChips chips={m.reply?.chips} />
 
                 {m.reply?.related && m.reply.related.length > 0 && (
                   <div style={{ marginTop: 14 }}>
@@ -200,17 +310,51 @@ export function ChatPage() {
                     </div>
                   </div>
                 )}
+
+                <div className="chat-actions">
+                  <button
+                    type="button"
+                    className="chat-action-btn"
+                    onClick={() => void handleCopy(m.id, m.reply?.content || m.content)}
+                  >
+                    {copiedId === m.id ? t.chat.copied : t.chat.copy}
+                  </button>
+                </div>
               </div>
             )}
           </div>
         ))}
 
         {sending && (
-          <div className="chat-bubble chat-assistant muted" role="status">
-            {t.chat.typing}
+          <div className="chat-bubble chat-assistant" role="status">
+            {streamingContent ? (
+              <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.65 }}>{streamingContent}</div>
+            ) : (
+              <div className="muted">{t.chat.typing}</div>
+            )}
+            <div className="chat-actions">
+              <button type="button" className="chat-action-btn" onClick={stopGenerating}>
+                {t.chat.stopGenerating}
+              </button>
+            </div>
           </div>
         )}
-        {error && <div className="alert alert-danger">{error}</div>}
+
+        {error && (
+          <div className="alert alert-calm" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <span>{error}</span>
+            {failedText && !sending && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void sendMessage(failedText, { skipAppendUser: true })}
+              >
+                {t.chat.retry}
+              </button>
+            )}
+          </div>
+        )}
+
         <div ref={bottomRef} />
       </div>
 

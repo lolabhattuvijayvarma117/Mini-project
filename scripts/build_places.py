@@ -520,12 +520,17 @@ def main() -> int:
     parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--fixture-output", type=Path, default=None)
+    parser.add_argument("--min-places", type=int, default=0, help="Fail if total built places is below this count.")
     parser.add_argument("--force-download", action="store_true")
     args = parser.parse_args()
 
     download_dumps(args.cache_dir, force=args.force_download)
     summary = build_databases(args.cache_dir, args.output, fixture_path=args.fixture_output)
     print(json.dumps(summary, indent=2, ensure_ascii=False))
+    if args.min_places > 0 and summary.get("total_rows", 0) < args.min_places:
+        raise SystemExit(
+            f"Built place count ({summary.get('total_rows', 0)}) is below required minimum ({args.min_places})."
+        )
     return 0
 
 

@@ -1,104 +1,93 @@
 # JyotishGPT — AI Vedic Astrology & Kundli Platform
 
-A production monorepo pairing a **React + TypeScript** frontend with a **FastAPI + SQLAlchemy** backend powered by `pyswisseph` (Lahiri ayanamsha, built-in Moshier ephemeris).
+A production monorepo pairing a **React + TypeScript** frontend (static deploy on Vercel) with a **FastAPI + SQLAlchemy** backend (Docker deploy on Render + managed PostgreSQL) powered by `pyswisseph` (Lahiri ayanamsha, built-in Moshier ephemeris) and a **provider-agnostic AI astrologer** (`backend/app/astro_agent.py` + `backend/app/llm.py`).
 
-## Monorepo Structure
+## Architecture & Monorepo Structure
 
 ```
 .
-├── .github/workflows/ci.yml   # Ruff, ESLint, Pytest, RAG eval gates, Vite build, Playwright & Docker build
-├── Dockerfile                 # Multi-stage non-root production build (SPA + API + places + RAG index)
-├── docker-compose.yml         # Local app + PostgreSQL 16 stack
-├── render.yaml                # Render Docker web service + managed Postgres
-├── .env.example               # Template of all backend & frontend env variables
+├── .github/workflows/ci.yml    # Ruff, Pytest, ESLint, color/locale scans, Vitest, Vite, Playwright & Docker build
+├── Dockerfile                  # Non-root production container (+ built SPA, GeoNames places DB, --proxy-headers)
+├── docker-compose.yml          # Local backend + PostgreSQL 16 stack
+├── render.yaml                 # Render Docker web service + managed Postgres blueprint
+├── vercel.json                 # Vercel static frontend build + /api/* rewrite to Render backend
+├── .env.example                # All backend & frontend environment variables (empty values)
 ├── scripts/
-│   ├── build_places.py        # Builds backend/data/places.sqlite from GeoNames (CC BY 4.0)
-│   ├── validate_passages.py   # Validates data/passages/*.jsonl knowledge files
-│   ├── build_index.py         # Builds normalised multilingual embedding index (CPU)
-│   ├── eval_rag.py            # Evaluates topic accuracy, referral recall, faithfulness & p95 latency
-│   └── check_colors.py        # Enforces zero hardcoded colors outside design_tokens.json
+│   ├── build_places.py         # Builds backend/data/places.sqlite from GeoNames (CC BY 4.0)
+│   ├── validate_passages.py    # Validates optional verified classical passages in data/passages/*.jsonl
+│   ├── eval_agent.py           # Manual live LLM evaluation harness over data/eval/agent_questions.jsonl
+│   └── check_colors.py         # Enforces zero hardcoded colors outside design_tokens.json
 ├── data/
-│   ├── passages/              # Knowledge passages JSONL files (verified rules + owner-added sources)
-│   └── eval/questions.jsonl   # Evaluation dataset (EN/HI topics, sensitive referrals, off-topic)
+│   ├── passages/               # Optional owner-curated verified classical passages (empty by default)
+│   └── eval/agent_questions.jsonl  # 150+ evaluation prompts (EN/HI/mixed, sensitive, injection, off-topic)
 ├── backend/
-│   ├── requirements.txt       # Pinned Python dependencies (psycopg[binary], fastembed, etc.)
-│   ├── app/                   # FastAPI app, astronomy, places, rules, hybrid RAG, verifier, PDF, migrations
-│   ├── data/                  # rules.csv, rules_hi.csv, transit_rules.csv, products*.csv, ashtakoota.json, places_fixture.sqlite
-│   └── tests/                 # Pytest suites (places, hardening, RAG, astronomy, rules, shop)
+│   ├── requirements.txt        # Pinned Python dependencies (psycopg[binary], openai, anthropic, redis, etc.)
+│   ├── app/                    # FastAPI API, astronomy, places, llm.py, guards.py, astro_agent.py, PDF, migrations
+│   ├── data/                   # transit_rules.csv, daily.csv, products*.csv, ashtakoota.json, places_fixture.sqlite
+│   └── tests/                  # Pytest suite (chart, places, shop, hardening, fake-client LLM/agent tests)
 └── frontend/
     ├── package.json
     ├── scripts/scan-locales.mjs
-    ├── e2e/app.spec.ts        # Playwright E2E suite (EN + HI forbidden-word + flow checks)
-    └── src/                   # React pages, components, locales (en.json, hi.json)
+    ├── e2e/app.spec.ts         # Playwright E2E suite (EN & HI, streaming chat, onboarding, checkout, overflow)
+    └── src/                    # React pages, components, locales (en.json, hi.json)
 ```
 
-## Features
+## Key Features
 
-- **Full GeoNames Places Database (`/api/places/*`):** Every populated place in India (28 states + 8 union territories) plus worldwide cities >= 15,000 population (`backend/data/places.sqlite`), state/UT filter, 250ms debounced ARIA combobox supporting English & Devanagari (`काकीनाडा`), popular city chips, and manual lat/lon/tz entry. Place data from GeoNames (`geonames.org`), licensed CC BY 4.0.
-- **3-Step Onboarding & Local Profile (`/profile`):** Language (`EN` / `हिन्दी`), birth details (noon fallback when exact time is unknown), place picker with snapshot storage + one-time legacy city migration, and `"Delete my data"`.
-- **Hybrid RAG Chatbot (`/chat`):** Safety gate (keyword + semantic sensitive-question classifier), multi-turn context (`<= 500` chars message, `<= 6` history turns), topic union (keyword + semantic exemplar classification), Stage-1 chart rule matcher + Stage-2 verified passage retrieval (0.6 semantic + 0.4 chart-fit + MMR diversity), citation/faithfulness verifier, daily AI call cap (`LLM_DAILY_CALL_CAP`), and rule/passage source pills.
-- **Horoscope (`/horoscope`), Panchang (`/panchang`), Kundli & PDF (`/kundli`), Matching (`/matching`), Dasha (`/dasha`), Shop (`/shop`, `/order/:id`, `/admin`):** Bilingual UI & readings, 36-point Ashtakoota matching, Vimshottari dasha timeline, downloadable PDF, order requests & server-verified idempotent Razorpay checkout, background order emails, rate limiting, security headers, and token-protected `/admin`.
+- **Provider-Agnostic AI Astrologer (`/chat`, `/api/chat`, `/api/chat/stream`):**
+  - Free-first failover across **Google Gemini** (OpenAI-compatible endpoint), **Groq**, **OpenRouter**, **Ollama**, and **Anthropic**, with 60s cooldowns on 429/quota/timeouts/5xx, persistent daily caps in PostgreSQL/Redis, and plain chart-summary fallback when all providers fail.
+  - Supports **context mode** (`LLM_MODE=context`, single request per turn with compact computed JSON chart + 9-body transits + 12-month dasha transitions + doshas + today's panchang) and **tools mode** (`LLM_MODE=tools`, bounded 3-step tool-calling loop).
+  - Pre/post guards (`guards.py`): keyword + sensitive-exemplar referral gate (`health`, `legal`, `investment`, `self-harm`), injection & off-topic guard (`keyword` first-line `OK`/`REFER` or `llm` classifier mode), chart/dasha/date fact checker with single-retry correction, provider/model name output sanitizer, Hindi script check, and `"Based on your chart"` expandable chips sourced strictly from computed data.
+- **Full GeoNames Places Database (`/api/places/*`):** Every populated India location + worldwide cities ≥ 15,000 population (`places.sqlite`), state/UT filter, 250ms debounced ARIA combobox supporting English and Devanagari (`काकीनाडा`), popular city chips, and manual coordinates. Place data from GeoNames (`geonames.org`), licensed CC BY 4.0.
+- **Horoscope, Panchang, Kundli + PDF, Ashtakoota Matching, Dasha, Shop & Admin:** Same deterministic Swiss Ephemeris calculations (`transit_rules.csv` / `daily.csv` for Moon-transit horoscope), downloadable PDF report (`Plain-Language Overview` without rule tables), server-priced orders & idempotent Razorpay verification, and `/admin` protected by `ADMIN_TOKEN`.
+
+## LLM Provider Setup (Free Tiers & Paid Upgrades)
+
+No model names are hardcoded in the application. Set credentials and choose current models (supporting tool calling if using `LLM_MODE=tools`) from each provider's documentation:
+
+1. **Google Gemini:** Set `GEMINI_API_KEY` and `GEMINI_MODEL` (uses `https://generativelanguage.googleapis.com/v1beta/openai/`).
+2. **Groq:** Set `GROQ_API_KEY` and `GROQ_MODEL` (uses `https://api.groq.com/openai/v1`).
+3. **OpenRouter:** Set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` (uses `https://openrouter.ai/api/v1`).
+4. **Ollama (local/self-hosted):** Set `OLLAMA_BASE_URL` (e.g. `http://localhost:11434`) and `OLLAMA_MODEL`.
+5. **Anthropic (paid upgrade):** Set `ANTHROPIC_API_KEY` and `CLAUDE_MODEL`.
+
+Configure priority order via `LLM_PROVIDER_ORDER` (default `gemini,groq,openrouter,ollama,anthropic`), daily caps via `<PROVIDER>_DAILY_CAP`, `LLM_MODE=context|tools`, and `GUARD_MODE=keyword|llm`. Note that free-tier terms on external providers may allow providers to use submitted text to improve their services (disclosed on `/privacy`).
 
 ## Local Development
 
-### 1. Places Database & RAG Index
 ```bash
 python -m venv .venv && source .venv/bin/activate
 python -m pip install -r backend/requirements.txt
 python scripts/build_places.py --output backend/data/places.sqlite
-python scripts/validate_passages.py
-python scripts/build_index.py
-```
-
-### 2. Database Migrations
-SQLAlchemy + versioned migrations (`backend/app/migrations.py`, tracked in `schema_migrations`) run automatically on startup and can also be invoked explicitly:
-```bash
-python backend/app/migrations.py
-```
-`postgres://` and `postgresql://` URLs are normalized to `postgresql+psycopg://`. When `ENVIRONMENT=production`, startup refuses missing `DATABASE_URL` or SQLite URLs.
-
-### 3. Backend & Tests
-```bash
 python -m pytest backend/tests -v
 uvicorn app.main:app --app-dir backend/app --reload --port 8000 --proxy-headers
 ```
 
-### 4. Frontend & E2E
+Frontend:
+
 ```bash
 cd frontend
-npm install
+npm ci
 npm run scan-locales
+npm run lint
 npm test
 npm run build
 npx playwright install chromium
 npm run test:e2e
 ```
 
-## Deploy (Docker / Render)
+Live LLM evaluation (manual, requires configured provider keys in env):
 
-1. Build & run with Docker Compose locally:
-   ```bash
-   docker compose up --build
-   ```
-2. Or deploy on Render using `render.yaml` (`jyotishgpt-web` Docker service + linked `jyotishgpt-db` PostgreSQL database). Set secret env vars (`ADMIN_TOKEN`, `ANTHROPIC_API_KEY`, `RAZORPAY_*`, `OWNER_EMAIL`, email provider credentials) in the host environment—never commit them.
+```bash
+python scripts/eval_agent.py --dataset data/eval/agent_questions.jsonl
+```
 
-## Environment Variables (see `.env.example`)
+## Deployment (Render Docker Backend + Vercel Static Frontend)
 
-| Variable | Purpose | Default |
-|---|---|---|
-| `ENVIRONMENT` | `development` or `production` (enforces Postgres + HSTS in prod) | `development` |
-| `DATABASE_URL` | SQLAlchemy DB URL (`postgres://` normalized to `postgresql+psycopg://`) | `sqlite:///./jyoti_orders.db` |
-| `ADMIN_TOKEN` | Secret header (`X-Admin-Token`) for `/admin` & `/api/admin/orders` | *(unset)* |
-| `ANTHROPIC_API_KEY` | Optional server-side AI phrasing key | *(unset)* |
-| `CLAUDE_MODEL` | Model identifier when AI phrasing is active | `claude-sonnet-5-5` |
-| `LLM_DAILY_CALL_CAP` | Global daily AI call limit resetting at UTC midnight | `500` |
-| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Optional Razorpay checkout + signature/capture verification | *(unset)* |
-| `OWNER_EMAIL`, `RESEND_API_KEY` / `SMTP_*` | Background order confirmation emails | *(unset)* |
-| `CORS_ORIGINS`, `TRUSTED_PROXIES`, `FORWARDED_ALLOW_IPS` | Origin & reverse-proxy IP trust settings | `localhost` / `""` / `127.0.0.1` |
-| `RATE_LIMIT_CHAT`, `RATE_LIMIT_ORDERS`, `RATE_LIMIT_ADMIN`, `RATE_LIMIT_CHART` | Per-IP 60s rate limits | `20`, `5`, `10`, `30` |
-| `ADMIN_MAX_BAD_TOKENS`, `ADMIN_LOCKOUT_SECONDS` | Brute-force lockout thresholds | `10`, `900` |
-| `RETENTION_DAYS` | Order retention period documented on Privacy page | `365` |
-| `VITE_SHOP_OWNER_NAME`, `VITE_SHOP_ADDRESS`, `VITE_CONTACT_EMAIL`, `VITE_GRIEVANCE_CONTACT`, `VITE_SHIPPING_POLICY`, `VITE_CANCELLATION_POLICY`, `VITE_REFUND_POLICY` | Optional legal/policy strings shown on Privacy/Terms when set | *(unset)* |
+1. **Backend (Render):** Connect the repo using `render.yaml` (`jyotishgpt-web` Docker service + `jyotishgpt-db` PostgreSQL). During `docker build`, `scripts/build_places.py --min-places 100000` bakes the full GeoNames places SQLite database into the image so zero downloads happen at runtime. Configure secret env vars (`ADMIN_TOKEN`, LLM keys/models, `RAZORPAY_*`, `OWNER_EMAIL`, email credentials, `CORS_ORIGINS`) in Render.
+2. **Frontend (Vercel):** Connect the same repo on Vercel. `vercel.json` builds the static Vite app (`frontend/dist`) and rewrites `/api/(.*)` to your Render backend URL (update the destination host in `vercel.json` if your Render service URL differs). Set `VITE_*` legal/contact variables in Vercel if you want them shown on `/privacy` and `/terms`.
+3. **Database & Backups:** `ENVIRONMENT=production` enforces a non-SQLite `DATABASE_URL` (`postgresql+psycopg://`) and runs versioned migrations automatically (`backend/app/migrations.py`). Enable scheduled Postgres snapshots on Render and periodically verify restore drills. Expired order records are pruned by `RETENTION_DAYS` cleanup on startup.
+4. **Monitoring & Uptime:** Configure an external uptime monitor (e.g., UptimeRobot or Render health checks) against `GET /api/health` every 5 minutes. Operators can inspect non-secret provider availability, cooldown remaining seconds, and remaining daily caps via `GET /api/health/llm` with header `X-Admin-Token: <ADMIN_TOKEN>`. Server logs record only provider ID, latency, status, and token counts—never request bodies, birth details, or contact details.
 
 ## Disclaimer
 

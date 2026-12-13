@@ -82,3 +82,25 @@ def test_now_uses_birth_city_timezone():
     expected = dt.now(ZoneInfo("Asia/Kolkata")).replace(tzinfo=None)
     assert local.tzinfo is None
     assert abs((local - expected).total_seconds()) < 5
+
+
+def test_calculate_transits_all_nine_bodies_and_houses():
+    natal = chart.calculate_chart("Asha", datetime(1995, 8, 15, 10, 30), DELHI)
+    tokyo = city_info("Tokyo")
+    when = datetime(2026, 12, 13, 9, 0)
+    tr = chart.calculate_transits(natal, tokyo, when_local=when)
+    assert tr["timezone"] == "Asia/Tokyo"
+    assert tr["date_local"] == "2026-12-13 09:00"
+    assert len(tr["planets"]) == 9
+    names = [p["planet"] for p in tr["planets"]]
+    assert set(names) == {"Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"}
+    by_name = {p["planet"]: p for p in tr["planets"]}
+    assert abs(((by_name["Ketu"]["longitude"] - by_name["Rahu"]["longitude"]) % 360) - 180) < 0.05
+    lagna_idx = chart.SIGNS.index(natal["lagna"])
+    moon_idx = chart.SIGNS.index(natal["moon_sign"])
+    for p in tr["planets"]:
+        assert 1 <= p["house_from_lagna"] <= 12
+        assert 1 <= p["house_from_moon"] <= 12
+        s_idx = chart.SIGNS.index(p["sign"])
+        assert p["house_from_lagna"] == ((s_idx - lagna_idx) % 12) + 1
+        assert p["house_from_moon"] == ((s_idx - moon_idx) % 12) + 1

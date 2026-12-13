@@ -68,8 +68,9 @@ class ChatRequest(BaseModel):
     birth: BirthInput
     message: str = Field(..., min_length=1, max_length=500)
     history: list[ChatMessageIn] = Field(default_factory=list, max_length=6)
-    latest_topics: list[str] = Field(default_factory=list)
+    summary: str | None = Field(default=None, max_length=600)
     lang: Literal["en", "hi"] = "en"
+    stream: bool = False
 
 
 class MatchingRequest(BaseModel):

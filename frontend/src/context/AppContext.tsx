@@ -16,7 +16,6 @@ const STORAGE_KEYS = {
   birth: "jyoti_birth",
   onboarded: "jyoti_onboarded",
   chat: "jyoti_chat_history",
-  topics: "jyoti_latest_topics",
   cart: "jyoti_cart",
 };
 
@@ -60,8 +59,6 @@ interface AppContextValue {
   setOnboardingOpen: (v: boolean) => void;
   chatMessages: StoredChatMessage[];
   setChatMessages: React.Dispatch<React.SetStateAction<StoredChatMessage[]>>;
-  latestTopics: string[];
-  setLatestTopics: React.Dispatch<React.SetStateAction<string[]>>;
   clearChat: () => void;
   cart: Record<string, number>;
   addToCart: (productId: string) => void;
@@ -102,7 +99,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [chatMessages, setChatMessages] = useState<StoredChatMessage[]>(() =>
     readJson<StoredChatMessage[]>(STORAGE_KEYS.chat, [])
   );
-  const [latestTopics, setLatestTopics] = useState<string[]>(() => readJson<string[]>(STORAGE_KEYS.topics, []));
   const [cart, setCart] = useState<Record<string, number>>(() => readJson<Record<string, number>>(STORAGE_KEYS.cart, {}));
 
   const setLang = (next: Language) => {
@@ -189,19 +185,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(STORAGE_KEYS.chat, JSON.stringify(chatMessages));
   }, [chatMessages]);
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.topics, JSON.stringify(latestTopics));
-  }, [latestTopics]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(cart));
-  }, [cart]);
-
   const clearChat = () => {
     setChatMessages([]);
-    setLatestTopics([]);
     localStorage.removeItem(STORAGE_KEYS.chat);
-    localStorage.removeItem(STORAGE_KEYS.topics);
   };
 
   const addToCart = (productId: string) => {
@@ -225,6 +211,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem(STORAGE_KEYS.cart);
   };
 
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(cart));
+  }, [cart]);
+
   const deleteAllLocalData = () => {
     Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
     try {
@@ -236,7 +226,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setPlaceMigrationFailed(false);
     setChartResp(null);
     setChatMessages([]);
-    setLatestTopics([]);
     setCart({});
     setOnboardedState(false);
   };
@@ -259,8 +248,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setOnboardingOpen,
         chatMessages,
         setChatMessages,
-        latestTopics,
-        setLatestTopics,
         clearChat,
         cart,
         addToCart,

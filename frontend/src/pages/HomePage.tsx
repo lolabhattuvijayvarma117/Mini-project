@@ -11,7 +11,7 @@ const SIGN_HI: Record<string, string> = {
 
 export function HomePage() {
   const { lang, t, birth, chartResp, setOnboardingOpen } = useApp();
-  const [stats, setStats] = useState<{ cities: number; rules: number; topics: number; products: number } | null>(null);
+  const [stats, setStats] = useState<{ cities: number; places?: number; topics: number; products: number } | null>(null);
 
   useEffect(() => {
     api.getStats().then(setStats).catch(() => {});
@@ -50,10 +50,6 @@ export function HomePage() {
         <div className="kpi-card">
           <div className="kpi-value">{stats ? stats.cities.toLocaleString() : "—"}</div>
           <div className="kpi-label">{t.home.stats.cities}</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-value">{stats ? stats.rules : "100"}</div>
-          <div className="kpi-label">{t.home.stats.rules}</div>
         </div>
         <div className="kpi-card">
           <div className="kpi-value">{stats ? stats.topics : "12"}</div>

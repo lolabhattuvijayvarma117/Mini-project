@@ -17,6 +17,19 @@ const FORBIDDEN_WORDS = [
   "api key",
   "not connected",
   "coming soon",
+  "google gemini",
+  "gemini-pro",
+  "gemini-flash",
+  "groq",
+  "openrouter",
+  "ollama",
+  "openai",
+  "gpt-4",
+  "gpt-3",
+  "llama",
+  "mixtral",
+  "qwen",
+  "deepseek",
 ];
 
 const pattern = new RegExp(

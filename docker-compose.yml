@@ -25,9 +25,22 @@ services:
     environment:
       ENVIRONMENT: development
       DATABASE_URL: postgresql://jyotishgpt:jyotishgpt_dev_password@postgres:5432/jyotishgpt
+      REDIS_URL: ${REDIS_URL:-}
       ADMIN_TOKEN: ${ADMIN_TOKEN:-change-me}
+      LLM_PROVIDER_ORDER: ${LLM_PROVIDER_ORDER:-gemini,groq,openrouter,ollama,anthropic}
+      LLM_MODE: ${LLM_MODE:-context}
+      GUARD_MODE: ${GUARD_MODE:-keyword}
+      GUARD_MODEL: ${GUARD_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-sonnet-5-5}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-}
       LLM_DAILY_CALL_CAP: ${LLM_DAILY_CALL_CAP:-500}
       CORS_ORIGINS: http://localhost:8000,http://127.0.0.1:8000
 

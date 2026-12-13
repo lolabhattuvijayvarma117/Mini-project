@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import re
 import secrets
 import sys
@@ -16,7 +17,7 @@ import httpx
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -28,25 +29,20 @@ REPO_ROOT = BACKEND_DIR.parent
 if str(APP_DIR) not in sys.path:
     sys.path.insert(0, str(APP_DIR))
 
+import astro_agent  # noqa: E402
 import chart as chart_mod  # noqa: E402
 import cities as cities_mod  # noqa: E402
 import db as db_mod  # noqa: E402
 import emailer  # noqa: E402
-import narrator  # noqa: E402
+import llm as llm_mod  # noqa: E402
 import places as places_mod  # noqa: E402
-import rag as rag_mod  # noqa: E402
 import report  # noqa: E402
 import rules as rules_mod  # noqa: E402
 import schemas  # noqa: E402
 import security  # noqa: E402
 import shop as shop_mod  # noqa: E402
+import state_store  # noqa: E402
 from config import get_settings  # noqa: E402
-
-RULES_BY_LANG = {
-    "en": rules_mod.load_rules(lang="en"),
-    "hi": rules_mod.load_rules(lang="hi"),
-}
-ALLOWED_RULE_IDS = {r["rule_id"] for r in RULES_BY_LANG["en"]} | rag_mod.load_verified_passage_ids()
 
 TOPIC_EXAMPLES = {
     "en": {
@@ -277,6 +273,7 @@ def create_app() -> FastAPI:
         settings.environment, settings.database_url, settings.database_url_configured
     )
     db_mod.init_db(settings.database_url)
+    db_mod.cleanup_expired_orders(settings.retention_days, settings.database_url)
 
     app = FastAPI(title="JyotishGPT API", version="1.0.0")
     app.add_middleware(security.MaxBodySizeMiddleware, max_bytes=65536)
@@ -328,6 +325,15 @@ def create_app() -> FastAPI:
             "retention_days": cfg.retention_days,
         }
 
+    @app.get("/api/health/llm", dependencies=[Depends(_require_admin)])
+    def llm_health() -> dict[str, Any]:
+        cfg = get_settings()
+        return {
+            "llm_mode": cfg.llm_mode,
+            "guard_mode": cfg.guard_mode,
+            "providers": llm_mod.status_summary(),
+        }
+
     @app.get("/api/stats")
     def stats() -> dict[str, int]:
         products = shop_mod.load_products()
@@ -335,7 +341,6 @@ def create_app() -> FastAPI:
         return {
             "cities": place_total,
             "places": place_total,
-            "rules": len(RULES_BY_LANG["en"]),
             "topics": len(TOPIC_EXAMPLES["en"]),
             "products": len(products),
         }
@@ -407,9 +412,12 @@ def create_app() -> FastAPI:
     @app.post("/api/report")
     def chart_pdf(request: Request, birth: schemas.BirthInput) -> Response:
         limiter.check("chart", _client_ip(request), get_settings().rate_limit_chart, window_seconds=60)
-        raw, _place_info = _compute_chart_from_input(birth)
+        raw, place_info = _compute_chart_from_input(birth)
         doshas = chart_mod.check_doshas(raw)
-        pdf_bytes = report.build_kundli_pdf(raw, RULES_BY_LANG["en"], doshas=doshas)
+        transitions = chart_mod.upcoming_dasha_transitions(
+            raw["dasha_timeline"], chart_mod.now_in_zone(place_info["tz"]), months=12
+        )
+        pdf_bytes = report.build_kundli_pdf(raw, doshas=doshas, transitions=transitions)
         safe = "".join(c if c.isalnum() else "_" for c in raw["name"]).strip("_") or "kundli"
         return Response(
             content=pdf_bytes,
@@ -417,27 +425,73 @@ def create_app() -> FastAPI:
             headers={"Content-Disposition": f'attachment; filename="jyotishgpt_kundli_{safe}.pdf"'},
         )
 
-    @app.post("/api/chat")
-    def chat(request: Request, req: schemas.ChatRequest) -> dict[str, Any]:
-        limiter.check("chat", _client_ip(request), get_settings().rate_limit_chat, window_seconds=60)
-        raw_chart, _place_info = _compute_chart_from_input(req.birth)
-        lang_rules = RULES_BY_LANG.get(req.lang, RULES_BY_LANG["en"])
-        products = shop_mod.load_products(lang=req.lang)
+    def _prepare_chat_inputs(request: Request, req: schemas.ChatRequest):
+        cfg = get_settings()
+        ip = _client_ip(request)
+        limiter.check("chat", ip, cfg.rate_limit_chat, window_seconds=60)
+        if not state_store.try_consume_daily_ip_quota(ip, cfg.max_messages_per_session):
+            raise HTTPException(
+                status_code=429,
+                detail="Daily session limit reached. Please try again tomorrow.",
+                headers={"Retry-After": "3600"},
+            )
+        raw_chart, place_info = _compute_chart_from_input(req.birth)
         history = [{"role": m.role, "content": m.content} for m in req.history]
-        reply, updated_topics = narrator.grounded_chat_reply(
-            prompt=req.message,
-            chart=raw_chart,
-            rules=lang_rules,
-            allowed_ids=ALLOWED_RULE_IDS,
-            products=products,
-            latest_topics=req.latest_topics,
-            history=history,
-            lang=req.lang,
-        )
-        for p in reply.get("related", []):
+        return raw_chart, place_info, history
+
+    def _attach_product_urls(payload: dict[str, Any]) -> dict[str, Any]:
+        for p in payload.get("related", []):
             p["image_url"] = f"/api/assets/products/{p['product_id']}.svg"
-        reply["latest_topics"] = updated_topics
-        return reply
+        return payload
+
+    @app.post("/api/chat")
+    def chat(request: Request, req: schemas.ChatRequest) -> Any:
+        raw_chart, place_info, history = _prepare_chat_inputs(request, req)
+        accept = (request.headers.get("accept") or "").lower()
+        if req.stream or "text/event-stream" in accept:
+            def _sse_gen():
+                for ev in astro_agent.stream_agent_chat(
+                    message=req.message,
+                    chart_data=raw_chart,
+                    city=place_info,
+                    profile_lang=req.lang,
+                    history=history,
+                    summary=req.summary,
+                ):
+                    if ev.get("type") == "done":
+                        _attach_product_urls(ev)
+                    yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+
+            return StreamingResponse(_sse_gen(), media_type="text/event-stream")
+
+        reply = astro_agent.run_agent_chat(
+            message=req.message,
+            chart_data=raw_chart,
+            city=place_info,
+            profile_lang=req.lang,
+            history=history,
+            summary=req.summary,
+        )
+        return _attach_product_urls(reply)
+
+    @app.post("/api/chat/stream")
+    def chat_stream_endpoint(request: Request, req: schemas.ChatRequest) -> StreamingResponse:
+        raw_chart, place_info, history = _prepare_chat_inputs(request, req)
+
+        def _sse_gen():
+            for ev in astro_agent.stream_agent_chat(
+                message=req.message,
+                chart_data=raw_chart,
+                city=place_info,
+                profile_lang=req.lang,
+                history=history,
+                summary=req.summary,
+            ):
+                if ev.get("type") == "done":
+                    _attach_product_urls(ev)
+                yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+
+        return StreamingResponse(_sse_gen(), media_type="text/event-stream")
 
     @app.get("/api/horoscope")
     def horoscope(
@@ -469,12 +523,12 @@ def create_app() -> FastAPI:
             tr = t_rules[house_from_moon]
             signs_out.append({
                 "sign": en_name,
-                "sign_label": narrator.SIGN_HI[en_name] if lang == "hi" else en_name,
+                "sign_label": astro_agent.SIGN_HI[en_name] if lang == "hi" else en_name,
                 "sanskrit": sanskrit_hi if lang == "hi" else sanskrit_en,
                 "sanskrit_en": sanskrit_en,
                 "sanskrit_hi": sanskrit_hi,
                 "transit_moon_sign": transit_sign,
-                "transit_moon_sign_label": narrator.SIGN_HI[transit_sign] if lang == "hi" else transit_sign,
+                "transit_moon_sign_label": astro_agent.SIGN_HI[transit_sign] if lang == "hi" else transit_sign,
                 "house_from_moon": house_from_moon,
                 "rule_id": tr["rule_id"],
                 "mood": tr["mood"],
@@ -495,7 +549,7 @@ def create_app() -> FastAPI:
             "date": target_dt.strftime("%Y-%m-%d"),
             "city": c_info["display"],
             "transit_moon_sign": transit_sign,
-            "transit_moon_sign_label": narrator.SIGN_HI[transit_sign] if lang == "hi" else transit_sign,
+            "transit_moon_sign_label": astro_agent.SIGN_HI[transit_sign] if lang == "hi" else transit_sign,
             "selected": selected,
             "signs": signs_out,
         }

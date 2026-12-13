@@ -1,11 +1,11 @@
-"""SQLAlchemy database engine, Order/PendingPayment models, and Postgres/SQLite checks."""
+"""SQLAlchemy database engine, models, cleanup job, and Postgres/SQLite checks."""
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Generator
 
-from sqlalchemy import JSON, DateTime, Integer, String, Text, create_engine
+from sqlalchemy import JSON, DateTime, Float, Integer, String, Text, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 from config import get_settings, normalize_database_url
@@ -53,6 +53,26 @@ class PendingPayment(Base):
     )
 
 
+class ProviderUsage(Base):
+    __tablename__ = "provider_usage"
+
+    id: Mapped[str] = mapped_column(String(96), primary_key=True)  # "{provider}:{YYYY-MM-DD}" or "{provider}:cooldown"
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    day: Mapped[str] = mapped_column(String(16), nullable=False, default="")
+    count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cooldown_until: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    last_error: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+
+
+class RateCounter(Base):
+    __tablename__ = "rate_counters"
+
+    key: Mapped[str] = mapped_column(String(192), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    window_start: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    expires_at: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+
+
 _engines: dict[str, tuple] = {}
 
 
@@ -93,3 +113,26 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+
+
+def cleanup_expired_orders(
+    retention_days: int,
+    database_url: str | None = None,
+    now_utc: datetime | None = None,
+) -> int:
+    """Delete orders and stale pending payments older than retention_days."""
+    if retention_days <= 0:
+        return 0
+    cutoff = (now_utc or datetime.now(timezone.utc)) - timedelta(days=retention_days)
+    pending_cutoff = (now_utc or datetime.now(timezone.utc)) - timedelta(days=min(retention_days, 7))
+    SessionLocal = get_session_factory(database_url)
+    removed = 0
+    with SessionLocal() as session:
+        removed += session.query(Order).filter(Order.created_at < cutoff).delete(synchronize_session=False)
+        removed += (
+            session.query(PendingPayment)
+            .filter(PendingPayment.created_at < pending_cutoff)
+            .delete(synchronize_session=False)
+        )
+        session.commit()
+    return removed

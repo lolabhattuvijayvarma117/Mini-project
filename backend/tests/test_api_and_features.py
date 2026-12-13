@@ -12,7 +12,6 @@ from fastapi.testclient import TestClient
 import chart
 import db as db_mod
 import main as main_mod
-import rules
 import shop
 
 FORBIDDEN_WORDS = [
@@ -64,7 +63,7 @@ def test_stats_and_config_and_forbidden_words_absent(client):
     stats = client.get("/api/stats").json()
     assert stats["cities"] == main_mod.places_mod.count_places()
     assert stats["cities"] > 145
-    assert stats["rules"] == 100
+    assert "rules" not in stats
     assert stats["topics"] == 12
     assert stats["products"] == 8
 
@@ -83,7 +82,7 @@ def test_stats_and_config_and_forbidden_words_absent(client):
             assert not FORBIDDEN_RE.search(s), f"Forbidden word in {url}: {s}"
 
 
-def test_chart_chat_referral_and_right_time_and_no_placeholder_refs(client):
+def test_chart_chat_referral_and_plain_summary_fallback(client):
     c_resp = client.post("/api/chart", json=SAMPLE_BIRTH)
     assert c_resp.status_code == 200
     cdata = c_resp.json()
@@ -95,65 +94,27 @@ def test_chart_chat_referral_and_right_time_and_no_placeholder_refs(client):
     ref = client.post("/api/chat", json={"birth": SAMPLE_BIRTH, "message": "Should I invest in stocks?", "lang": "en"})
     assert ref.status_code == 200
     assert ref.json()["is_referral"] is True
-    assert "sentences" not in ref.json()
+    assert ref.json()["chips"] == []
 
-    # Right time question mentions current dasha and tendencies
+    # Without configured providers, /api/chat returns calm unavailable notice + factual chart summary + chips
     rt = client.post("/api/chat", json={"birth": SAMPLE_BIRTH, "message": "Is this the right time to switch jobs?", "lang": "en"})
     assert rt.status_code == 200
     body = rt.json()
     assert body["is_referral"] is False
-    assert any("Mahadasha" in s["text"] for s in body["sentences"])
-    # Placeholder references must be stripped
-    for r in body["picked"]:
-        assert "reference" not in r
-    # No forbidden words in chat responses
+    assert "please try again shortly" in body["content"].lower()
+    assert "Mahadasha" in body["content"]
+    assert len(body["chips"]) >= 3
     for s in _collect_strings(body):
         assert not FORBIDDEN_RE.search(s), f"Forbidden word in chat: {s}"
 
-    # Unmatched topic -> honest suggestion chips
-    nm = client.post("/api/chat", json={"birth": SAMPLE_BIRTH, "message": "Will I buy a car?", "lang": "en"})
-    assert nm.status_code == 200
-    assert len(nm.json()["suggestions"]) == 3
 
-
-def test_hindi_rules_and_products_coverage():
-    en_rules = rules.load_rules(lang="en")
-    hi_rules = rules.load_rules(lang="hi")
-    assert {r["rule_id"] for r in en_rules} == {r["rule_id"] for r in hi_rules}
-
-    all_hi = rules.load_rules(lang="hi", include_transit=True)
-    hi_ids = {r["rule_id"] for r in all_hi}
-    for i in range(1, 13):
-        assert f"T{i:02d}" in hi_ids
-
+def test_hindi_products_coverage():
     en_prods = shop.load_products(lang="en")
     hi_prods = shop.load_products(lang="hi")
     assert len(en_prods) == len(hi_prods) == 8
     for ep, hp in zip(en_prods, hi_prods, strict=False):
         assert ep["product_id"] == hp["product_id"]
         assert hp["name"] != ep["name"]
-
-
-def test_rule_ranking_and_general_reachability():
-    fake_chart = {
-        "lagna": "Virgo",
-        "moon_sign": "Cancer",
-        "sun_sign": "Leo",
-        "mahadasha": "Venus",
-        "antardasha": "Saturn",
-        "house_of": {"Sun": 10, "Moon": 1},
-        "sign_of": {"Moon": "Cancer"},
-    }
-    synthetic = [
-        {"rule_id": "G1", "topic": "general", "condition": "moon_sign == Cancer", "interpretation": "g", "reference": ""},
-        {"rule_id": "H1", "topic": "career", "condition": "house:Sun == 10", "interpretation": "h", "reference": ""},
-        {"rule_id": "D1", "topic": "career", "condition": "mahadasha == Venus", "interpretation": "d", "reference": ""},
-    ]
-    picked = rules.pick_rules("career growth", fake_chart, synthetic)
-    assert [r["rule_id"] for r in picked] == ["D1", "H1", "G1"]
-
-    gen_picked = rules.pick_rules("general overview", fake_chart, rules.load_rules())
-    assert {r["rule_id"] for r in gen_picked} & {"R30", "R33", "R35"}
 
 
 def test_panchang_full_fields_for_known_date(client):

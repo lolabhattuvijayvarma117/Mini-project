@@ -109,27 +109,11 @@ export interface ChartResponse {
   };
 }
 
-export interface ChatSentence {
-  text: string;
-  rule_ids: string[];
-}
-
-export interface MatchedRule {
-  rule_id: string;
-  topic: string;
-  condition: string;
-  interpretation: string;
-  reference?: string;
-  source_title?: string;
-  source_locator?: string;
-}
-
-export interface ChatSource {
+export interface ChatBasisChip {
   id: string;
-  source_title: string;
-  source_locator?: string;
-  source_author?: string;
-  source_url?: string;
+  label: string;
+  detail: string;
+  category?: string;
 }
 
 export interface Product {
@@ -146,14 +130,11 @@ export interface Product {
 export interface ChatReply {
   role: "assistant";
   content: string;
-  sentences?: ChatSentence[];
-  warnings?: string[];
-  picked?: MatchedRule[];
-  sources?: ChatSource[];
+  chips?: ChatBasisChip[];
   related?: Product[];
   suggestions?: string[];
   is_referral?: boolean;
-  latest_topics?: string[];
+  warnings?: string[];
 }
 
 export interface TopicItem {
@@ -280,7 +261,7 @@ function placeQueryParams(place?: string | PlaceSelection | BirthInput | null): 
 }
 
 export const api = {
-  getStats: () => request<{ cities: number; places?: number; rules: number; topics: number; products: number }>("/api/stats"),
+  getStats: () => request<{ cities: number; places?: number; topics: number; products: number }>("/api/stats"),
   getConfig: () => request<{ razorpay_enabled: boolean; razorpay_key_id: string | null; retention_days?: number }>("/api/config"),
   getPlaceCountries: () => request<PlaceCountry[]>("/api/places/countries"),
   getPlaceStates: (country = "IN") =>
@@ -330,14 +311,114 @@ export const api = {
     birth: BirthInput;
     message: string;
     history: { role: "user" | "assistant"; content: string }[];
-    latest_topics: string[];
+    summary?: string;
     lang: Language;
-  }) =>
-    request<ChatReply>("/api/chat", {
+    signal?: AbortSignal;
+  }) => {
+    const { signal, ...body } = payload;
+    return request<ChatReply>("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }),
+      body: JSON.stringify(body),
+      signal,
+    });
+  },
+  streamChat: async (
+    payload: {
+      birth: BirthInput;
+      message: string;
+      history: { role: "user" | "assistant"; content: string }[];
+      summary?: string;
+      lang: Language;
+    },
+    handlers: {
+      onDelta: (delta: string) => void;
+      onReplace?: (content: string) => void;
+      onDone: (reply: ChatReply) => void;
+      signal?: AbortSignal;
+    }
+  ): Promise<void> => {
+    const res = await fetch("/api/chat/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, stream: true }),
+      signal: handlers.signal,
+    });
+    if (!res.ok) {
+      let msg = `Request failed (${res.status})`;
+      try {
+        const body = await res.json();
+        if (typeof body?.detail === "string") msg = body.detail;
+      } catch {
+        /* ignore non-JSON error body */
+      }
+      const err = new Error(msg) as Error & { status?: number };
+      err.status = res.status;
+      throw err;
+    }
+
+    const contentType = res.headers.get("content-type") || "";
+    if (!contentType.includes("text/event-stream") || !res.body) {
+      const reply = (await res.json()) as ChatReply;
+      handlers.onDone(reply);
+      return;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let receivedDone = false;
+
+    const handleFrame = (frame: string) => {
+      for (const line of frame.split("\n")) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const jsonStr = trimmed.slice(5).trim();
+        if (!jsonStr) continue;
+        try {
+          const evt = JSON.parse(jsonStr) as
+            | { type: "delta"; delta: string }
+            | { type: "replace"; content: string }
+            | ({ type: "done" } & ChatReply);
+          if (evt.type === "delta" && typeof evt.delta === "string") {
+            handlers.onDelta(evt.delta);
+          } else if (evt.type === "replace" && typeof evt.content === "string") {
+            handlers.onReplace?.(evt.content);
+          } else if (evt.type === "done") {
+            receivedDone = true;
+            handlers.onDone({
+              role: "assistant",
+              content: evt.content || "",
+              chips: evt.chips || [],
+              suggestions: evt.suggestions || [],
+              related: evt.related || [],
+              is_referral: Boolean(evt.is_referral),
+              warnings: evt.warnings || [],
+            });
+          }
+        } catch {
+          /* ignore partial or malformed SSE frame */
+        }
+      }
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split("\n\n");
+      buffer = parts.pop() ?? "";
+      for (const part of parts) {
+        handleFrame(part);
+      }
+    }
+    if (buffer.trim()) {
+      handleFrame(buffer);
+    }
+    if (!receivedDone && !handlers.signal?.aborted) {
+      throw new Error("Stream ended unexpectedly.");
+    }
+  },
   getHoroscope: (
     moonSign: string,
     day: "today" | "tomorrow",

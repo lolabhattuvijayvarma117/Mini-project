@@ -13,11 +13,12 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, inspect, text
 
+import astro_agent
 import db as db_mod
 import main as main_mod
 import migrations as mig_mod
-import narrator
 import security
+import state_store
 from config import normalize_database_url
 
 
@@ -250,7 +251,10 @@ def test_rate_limits_admin_lockout_validation_and_body_size(tmp_path, monkeypatc
     locked = c.get("/api/admin/orders", headers={"X-Admin-Token": "top-secret"})
     assert locked.status_code == 429
 
-    # Admin rate limit check in a fresh client
+    # Admin rate limit check in a fresh DB (clears previous bad-attempt & lockout state)
+    admin_db = tmp_path / "admin_rl.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{admin_db}")
+    db_mod.init_db(f"sqlite:///{admin_db}")
     monkeypatch.setenv("RATE_LIMIT_ADMIN", "2")
     c2 = TestClient(main_mod.create_app())
     assert c2.get("/api/admin/orders", headers={"X-Admin-Token": "top-secret"}).status_code == 200
@@ -270,50 +274,83 @@ def test_trusted_proxy_ip_extraction():
     assert security.extract_client_ip(_FakeReq("10.0.0.5", "198.51.100.2, 10.0.0.9"), ["10.0.0.0/8"]) == "198.51.100.2"
 
 
-def test_llm_daily_cap_utc_reset_and_claude_model_env(monkeypatch):
-    security.reset_global_llm_quota()
+def test_llm_daily_cap_utc_reset_and_claude_model_env(tmp_path, monkeypatch):
+    db_url = f"sqlite:///{tmp_path / 'cap_test.db'}"
+    monkeypatch.setenv("DATABASE_URL", db_url)
+    monkeypatch.setenv("LLM_PROVIDER_ORDER", "anthropic")
+    monkeypatch.setenv("LLM_MODE", "context")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-key")
-    monkeypatch.setenv("LLM_DAILY_CALL_CAP", "2")
+    monkeypatch.setenv("ANTHROPIC_DAILY_CAP", "2")
     monkeypatch.setenv("CLAUDE_MODEL", "claude-custom-test-model")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("GROQ_API_KEY", "")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "")
+    monkeypatch.setenv("OLLAMA_BASE_URL", "")
+    db_mod.init_db(db_url)
+    astro_agent._RESPONSE_CACHE.clear()
 
     called_models = []
 
     class _FakeMessages:
-        def create(self, model=None, max_tokens=None, system=None, messages=None):
+        def create(self, model=None, max_tokens=None, system=None, messages=None, temperature=None, tools=None):
             called_models.append(model)
             return type("Resp", (), {
-                "content": [type("Blk", (), {"type": "text", "text": '{"sentences":[{"text":"Good growth ahead.","rule_ids":[]}]}'})()]
+                "content": [type("Blk", (), {"type": "text", "text": "OK\nGood growth ahead for your career."})()],
+                "usage": type("U", (), {"input_tokens": 10, "output_tokens": 12})(),
             })()
 
     class _FakeAnthropic:
-        def __init__(self, api_key=None):
+        def __init__(self, api_key=None, timeout=None):
             self.messages = _FakeMessages()
 
     monkeypatch.setitem(sys.modules, "anthropic", type("M", (), {"Anthropic": _FakeAnthropic}))
 
     import chart as chart_mod
     import cities
-    import rules as rules_mod
-    import shop as shop_mod
     c_data = chart_mod.calculate_chart("Asha", datetime(1995, 8, 15, 10, 30), cities.city_info("Delhi"))
-    rules = rules_mod.load_rules(lang="en")
-    allowed = {r["rule_id"] for r in rules}
-    prods = shop_mod.load_products(lang="en")
 
-    # First 2 calls hit AI using CLAUDE_MODEL; 3rd hits cap and silently falls back cleanly
-    for _ in range(3):
-        reply, _ = narrator.grounded_chat_reply("Will my career be stable?", c_data, rules, allowed, prods, use_ai=True)
+    # First 2 distinct questions hit AI using CLAUDE_MODEL; 3rd hits cap and falls back cleanly
+    for q in (
+        "Will my career be stable?",
+        "What about my promotion next year?",
+        "Should I switch teams soon?",
+    ):
+        reply = astro_agent.run_agent_chat(
+            message=q,
+            chart_data=c_data,
+            city=cities.city_info("Delhi"),
+            history=[],
+            profile_lang="en",
+        )
         assert reply["role"] == "assistant"
-        assert "sentences" in reply
+        assert reply["content"]
     assert called_models == ["claude-custom-test-model", "claude-custom-test-model"]
 
     # Quota resets cleanly at next UTC day
-    q = security.DailyLlmQuota()
-    day1 = datetime(2026, 12, 9, 23, 59, tzinfo=timezone.utc)
-    day2 = day1 + timedelta(minutes=2)
-    assert q.try_consume(1, now_utc=day1) is True
-    assert q.try_consume(1, now_utc=day1) is False
-    assert q.try_consume(1, now_utc=day2) is True
+    assert state_store.try_consume_provider_cap("gemini", 1, today="2026-12-09") is True
+    assert state_store.try_consume_provider_cap("gemini", 1, today="2026-12-09") is False
+    assert state_store.try_consume_provider_cap("gemini", 1, today="2026-12-10") is True
+
+    # RETENTION_DAYS cleanup deletes only older orders
+    SessionLocal = db_mod.get_session_factory()
+    now_utc = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
+    with SessionLocal() as session:
+        session.add(db_mod.Order(
+            id="old-order", reference="JY-OLD", items=[], total=100,
+            name="Old", phone="9999999999", email="o@example.com", address="Addr",
+            language="en", status="new", created_at=now_utc - timedelta(days=400),
+        ))
+        session.add(db_mod.Order(
+            id="fresh-order", reference="JY-NEW", items=[], total=100,
+            name="New", phone="9999999999", email="n@example.com", address="Addr",
+            language="en", status="new", created_at=now_utc - timedelta(days=5),
+        ))
+        session.commit()
+    deleted = db_mod.cleanup_expired_orders(retention_days=365, now_utc=now_utc)
+    assert deleted == 1
+    with SessionLocal() as session:
+        assert session.get(db_mod.Order, "old-order") is None
+        assert session.get(db_mod.Order, "fresh-order") is not None
 
 
 # ---------------- A4: Database & Migrations ----------------
@@ -349,7 +386,7 @@ def test_database_url_normalization_production_guard_and_migrations(tmp_path, mo
         conn.execute(text("INSERT INTO schema_migrations VALUES (1, 'v1', '2026-01-01')"))
 
     applied = mig_mod.run_migrations(eng, db_mod.Base.metadata)
-    assert applied == [2]
+    assert applied == [2, 3]
     cols = {c["name"] for c in inspect(eng).get_columns("orders")}
     assert "reference" in cols
     assert mig_mod.run_migrations(eng, db_mod.Base.metadata) == []

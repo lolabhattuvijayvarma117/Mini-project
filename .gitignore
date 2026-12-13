@@ -4,6 +4,7 @@ __pycache__/
 .ruff_cache/
 .cache/
 .env
+.DS_Store
 *.db
 *.sqlite
 !backend/data/places_fixture.sqlite

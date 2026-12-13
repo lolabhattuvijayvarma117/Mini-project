@@ -13,18 +13,16 @@ RUN addgroup --system app && adduser --system --ingroup app appuser
 
 COPY backend/requirements.txt ./backend/requirements.txt
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && apt-get install -y --no-install-recommends gcc g++ libc6-dev \
     && pip install --no-cache-dir -r backend/requirements.txt \
-    && apt-get purge -y --auto-remove gcc libc6-dev \
+    && apt-get purge -y --auto-remove gcc g++ libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 
 COPY backend/ ./backend/
 COPY data/ ./data/
-COPY scripts/build_places.py scripts/validate_passages.py scripts/build_index.py ./scripts/
-RUN python scripts/build_places.py --output backend/data/places.sqlite \
-    && python scripts/validate_passages.py \
-    && HF_HUB_DISABLE_XET=1 python scripts/build_index.py \
-    && rm -rf .cache/geonames /root/.cache/huggingface
+COPY scripts/build_places.py scripts/validate_passages.py ./scripts/
+RUN python scripts/build_places.py --output backend/data/places.sqlite --min-places 100000 \
+    && rm -rf .cache/geonames
 
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
 RUN chown -R appuser:app /app

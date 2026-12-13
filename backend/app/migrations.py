@@ -12,6 +12,7 @@ from sqlalchemy import Engine, MetaData, inspect, text
 MIGRATIONS: list[tuple[int, str]] = [
     (1, "initial_orders_and_pending_payments"),
     (2, "order_reference_and_unique_payment_id"),
+    (3, "shared_counters_and_provider_usage"),
 ]
 
 
@@ -71,6 +72,14 @@ def run_migrations(engine: Engine, metadata: MetaData) -> list[int]:
                 {"v": 2, "n": MIGRATIONS[1][1], "t": datetime.now(timezone.utc).isoformat()},
             )
             applied_now.append(2)
+
+        if 3 not in done:
+            metadata.create_all(bind=conn)
+            conn.execute(
+                text("INSERT INTO schema_migrations (version, name, applied_at) VALUES (:v, :n, :t)"),
+                {"v": 3, "n": MIGRATIONS[2][1], "t": datetime.now(timezone.utc).isoformat()},
+            )
+            applied_now.append(3)
 
     return applied_now
 

@@ -14,21 +14,42 @@ if str(SCRIPTS_DIR) not in sys.path:
 import validate_passages  # noqa: E402
 
 
-def test_owner_passages_pass_validation():
+def test_optional_passages_dir_validates_cleanly(tmp_path):
+    # Without optional owner classical files, validate_directory succeeds cleanly with 0 errors.
     errors = validate_passages.validate_directory(ROOT / "data" / "passages")
     assert errors == []
 
-    all_ids = set()
-    for p in (ROOT / "data" / "passages").glob("*.jsonl"):
-        for line in p.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            item = json.loads(line)
-            assert item["verified"] is True
-            assert item["license"] == "owner-written"
-            assert item["type"] == "rule"
-            all_ids.add(item["id"])
-    assert len(all_ids) == 112  # 100 rules + 12 transit rules
+    # Optional classical passages load cleanly in rag.py only when verified + allowed license + real source
+    import rag as rag_mod
+
+    p_file = tmp_path / "bphs.jsonl"
+    p_file.write_text(
+        json.dumps({
+            "id": "C001",
+            "type": "classical",
+            "topic": "career",
+            "planet": "Sun",
+            "sign": "Scorpio",
+            "house": 10,
+            "nakshatra": "",
+            "dasha_lord": "",
+            "condition": "",
+            "text_en": "Sun in the 10th house indicates prominence in public work.",
+            "text_hi": "",
+            "source_title": "Verified Classic",
+            "source_author": "Classical Author",
+            "source_locator": "Ch. 1, v. 1",
+            "source_url": "",
+            "license": "public-domain",
+            "license_note": "Public domain translation",
+            "verified": True,
+        }) + "\n",
+        encoding="utf-8",
+    )
+    loaded = rag_mod.load_verified_classical_passages(tmp_path)
+    assert len(loaded) == 1
+    assert loaded[0]["id"] == "C001"
+    assert rag_mod.search_classical_sources("Sun 10th house career", passages_dir=tmp_path)[0]["id"] == "C001"
 
 
 def _write_jsonl(dir_path: Path, name: str, items: list[dict]) -> None:

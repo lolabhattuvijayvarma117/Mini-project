@@ -12,6 +12,19 @@ const FORBIDDEN_WORDS = [
   "api key",
   "not connected",
   "coming soon",
+  "google gemini",
+  "gemini-pro",
+  "gemini-flash",
+  "groq",
+  "openrouter",
+  "ollama",
+  "openai",
+  "gpt-4",
+  "gpt-3",
+  "llama",
+  "mixtral",
+  "qwen",
+  "deepseek",
 ];
 
 const FORBIDDEN_RE = new RegExp(
@@ -103,10 +116,11 @@ test("onboarding with state filter and type-ahead, attribution, every route EN &
   await page.goto("/privacy");
   await expect(page.getByText(/Place data from GeoNames \(geonames\.org\), licensed CC BY 4\.0\./).first()).toBeVisible();
 
-  // Chat: topic chip + rules used + referral gate + right time
+  // Chat: topic chip + Based on your chart chips + copy + referral gate + right time
   await page.goto("/chat");
   await page.getByRole("button", { name: "Will my career be stable?" }).click();
-  await expect(page.getByText(/Rules used \(\d+\)/)).toBeVisible();
+  await expect(page.getByText("Based on your chart").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy" }).first()).toBeVisible();
   await page.getByPlaceholder(/Ask about your career/i).fill("Is this the right time to switch jobs?");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText(/Mahadasha/i).first()).toBeVisible();

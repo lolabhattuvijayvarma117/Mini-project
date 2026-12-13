@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../src/locales/en.json";
 import hi from "../src/locales/hi.json";
 import { AppProvider, useApp } from "../src/context/AppContext";
-import { RuleChips, SourcesSection } from "../src/components/RuleChips";
-import { MatchedRule } from "../src/api/client";
+import { ChartBasisChips } from "../src/components/ChartBasisChips";
+import { ChatBasisChip } from "../src/api/client";
 
 function collectLeafKeys(obj: unknown, prefix = ""): Record<string, string> {
   const out: Record<string, string> = {};
@@ -142,21 +142,19 @@ describe("Cart logic, profile persistence, and locale key parity", () => {
     expect(container).toBeTruthy();
   });
 
-  it("expands rule chips to reveal exact text, condition, and source only when present", () => {
-    const picked: MatchedRule[] = [
+  it("expands Based on your chart chips to reveal underlying computed chart detail", () => {
+    const chips: ChatBasisChip[] = [
       {
-        rule_id: "R06",
-        topic: "career",
-        condition: "house:Saturn == 10",
-        interpretation: "Disciplined work strengthens career standing over time.",
+        id: "lagna",
+        label: "Virgo Lagna",
+        detail: "Ascendant sign is Virgo (10.2 deg), time known.",
+        category: "chart",
       },
       {
-        rule_id: "C01",
-        topic: "career",
-        condition: "lagna == Virgo",
-        interpretation: "Analytical effort supports steady service.",
-        source_title: "Verified Public Text",
-        source_locator: "Ch. 4, v. 2",
+        id: "dasha",
+        label: "Venus mahadasha, Mercury antardasha",
+        detail: "Current Vimshottari period: Venus -> Mercury.",
+        category: "dasha",
       },
     ];
 
@@ -164,28 +162,13 @@ describe("Cart logic, profile persistence, and locale key parity", () => {
       React.createElement(
         AppProvider,
         null,
-        React.createElement(
-          "div",
-          null,
-          React.createElement(RuleChips, { ruleIds: ["R06", "C01"], rules: picked }),
-          React.createElement(SourcesSection, { sources: [] }),
-          React.createElement(SourcesSection, {
-            sources: [
-              {
-                id: "C01",
-                source_title: "Verified Public Text",
-                source_locator: "Ch. 4, v. 2",
-              },
-            ],
-          })
-        )
+        React.createElement(ChartBasisChips, { chips })
       )
     );
 
-    expect(screen.getAllByText("Sources").length).toBe(1);
-    const chip = screen.getByRole("button", { name: /C01/ });
+    expect(screen.getByText("Based on your chart")).toBeTruthy();
+    const chip = screen.getByRole("button", { name: /Virgo Lagna/ });
     fireEvent.click(chip);
-    expect(screen.getByText("Analytical effort supports steady service.")).toBeTruthy();
-    expect(screen.getByText(/Verified Public Text — Ch. 4, v. 2/)).toBeTruthy();
+    expect(screen.getByText("Ascendant sign is Virgo (10.2 deg), time known.")).toBeTruthy();
   });
 });

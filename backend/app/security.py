@@ -56,7 +56,7 @@ def extract_client_ip(request: Request, trusted_proxies: list[str]) -> str:
 
 
 class SlidingWindowLimiter:
-    """Thread-safe in-memory per-(scope, IP) sliding window rate limiter."""
+    """Thread-safe shared rate limiter delegating to Redis/SQLAlchemy store (with in-memory fallback)."""
 
     def __init__(self) -> None:
         self._buckets: dict[tuple[str, str], deque[float]] = {}
@@ -65,6 +65,16 @@ class SlidingWindowLimiter:
     def check(self, scope: str, client_ip: str, limit: int, window_seconds: int = 60) -> None:
         if limit <= 0:
             return
+        try:
+            import state_store
+
+            state_store.check_rate_limit(scope, client_ip, limit, window_seconds=window_seconds)
+            return
+        except HTTPException:
+            raise
+        except Exception:
+            pass
+
         now = time_mod.monotonic()
         cutoff = now - window_seconds
         key = (scope, client_ip)
@@ -90,6 +100,16 @@ class AdminBruteForceThrottle:
         self._lock = threading.Lock()
 
     def check_not_locked(self, client_ip: str) -> None:
+        try:
+            import state_store
+
+            state_store.check_admin_not_locked(client_ip)
+            return
+        except HTTPException:
+            raise
+        except Exception:
+            pass
+
         now = time_mod.monotonic()
         with self._lock:
             until = self._locked_until.get(client_ip, 0.0)
@@ -102,6 +122,14 @@ class AdminBruteForceThrottle:
                 )
 
     def record_failure(self, client_ip: str, max_attempts: int = 10, lockout_seconds: int = 900) -> None:
+        try:
+            import state_store
+
+            state_store.record_admin_failure(client_ip, max_attempts=max_attempts, lockout_seconds=lockout_seconds)
+            return
+        except Exception:
+            pass
+
         now = time_mod.monotonic()
         with self._lock:
             count = self._failures.get(client_ip, 0) + 1
@@ -112,6 +140,14 @@ class AdminBruteForceThrottle:
                 self._failures[client_ip] = count
 
     def record_success(self, client_ip: str) -> None:
+        try:
+            import state_store
+
+            state_store.record_admin_success(client_ip)
+            return
+        except Exception:
+            pass
+
         with self._lock:
             self._failures.pop(client_ip, None)
             self._locked_until.pop(client_ip, None)

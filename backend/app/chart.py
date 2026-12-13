@@ -481,6 +481,43 @@ def transit_moon_sign(local_dt: datetime, city: dict) -> str:
     return sign_of(planet_longitudes(jd)["Moon"])
 
 
+def calculate_transits(
+    chart_data: dict,
+    city: dict,
+    when_local: datetime | None = None,
+) -> dict:
+    """Compute sidereal transit positions of all 9 bodies in the user's timezone."""
+    dt_local = (when_local or now_in_zone(city["tz"])).replace(tzinfo=None)
+    utc_dt = to_utc(dt_local, city["tz"])
+    hour_ut = utc_dt.hour + utc_dt.minute / 60 + utc_dt.second / 3600
+    jd = swe.julday(utc_dt.year, utc_dt.month, utc_dt.day, hour_ut)
+    lons = planet_longitudes(jd)
+
+    lagna_idx = SIGNS.index(chart_data["lagna"])
+    moon_idx = SIGNS.index(chart_data["moon_sign"])
+
+    bodies: list[dict] = []
+    for pname, plon in lons.items():
+        psign = sign_of(plon)
+        s_idx = SIGNS.index(psign)
+        nak, pada = nakshatra_of(plon)
+        bodies.append({
+            "planet": pname,
+            "longitude": round(plon, 2),
+            "sign": psign,
+            "nakshatra": nak,
+            "pada": pada,
+            "house_from_lagna": ((s_idx - lagna_idx) % 12) + 1,
+            "house_from_moon": ((s_idx - moon_idx) % 12) + 1,
+        })
+
+    return {
+        "date_local": dt_local.strftime("%Y-%m-%d %H:%M"),
+        "timezone": city["tz"],
+        "planets": bodies,
+    }
+
+
 def upcoming_dasha_transitions(timeline: list[dict], when: datetime, months: int = 12) -> dict:
     """Return active Mahadasha/Antardasha plus any dasha shifts in the next `months` months."""
     maha, sub = current_dasha(timeline, when)

@@ -72,10 +72,11 @@ def banned_words_in(products: list[dict]) -> list[str]:
     return found
 
 
-def related_products(topic: str, products: list[dict], limit: int = 2) -> list[dict]:
-    if topic in BLOCKED_TOPICS:
+def related_products(topic: str | list[str], products: list[dict], limit: int = 2) -> list[dict]:
+    topics = [topic] if isinstance(topic, str) else [t for t in topic if t]
+    if not topics or any(t in BLOCKED_TOPICS for t in topics):
         return []
-    return [p for p in products if topic in p["topics"]][:limit]
+    return [p for p in products if any(t in p["topics"] for t in topics)][:limit]
 
 
 def cart_lines(cart: dict[str, int], products: list[dict]) -> list[dict]:
