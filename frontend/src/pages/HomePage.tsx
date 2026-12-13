@@ -11,7 +11,7 @@ const SIGN_HI: Record<string, string> = {
 
 export function HomePage() {
   const { lang, t, birth, chartResp, setOnboardingOpen } = useApp();
-  const [stats, setStats] = useState<{ cities: number; places?: number; topics: number; products: number } | null>(null);
+  const [stats, setStats] = useState<{ cities: number; places?: number; topics: number } | null>(null);
 
   useEffect(() => {
     api.getStats().then(setStats).catch(() => {});
@@ -24,7 +24,6 @@ export function HomePage() {
     { to: "/kundli", title: t.home.cards.kundliTitle, desc: t.home.cards.kundliDesc },
     { to: "/matching", title: t.home.cards.matchingTitle, desc: t.home.cards.matchingDesc },
     { to: "/dasha", title: t.home.cards.dashaTitle, desc: t.home.cards.dashaDesc },
-    { to: "/shop", title: t.home.cards.shopTitle, desc: t.home.cards.shopDesc },
   ];
 
   return (
@@ -56,8 +55,8 @@ export function HomePage() {
           <div className="kpi-label">{t.home.stats.topics}</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-value">{stats ? stats.products : "8"}</div>
-          <div className="kpi-label">{t.home.stats.products}</div>
+          <div className="kpi-value">27</div>
+          <div className="kpi-label">{t.home.stats.nakshatras}</div>
         </div>
       </section>
 

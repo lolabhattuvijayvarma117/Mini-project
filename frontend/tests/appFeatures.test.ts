@@ -30,17 +30,11 @@ function collectLeafKeys(obj: unknown, prefix = ""): Record<string, string> {
 
 function Harness() {
   const app = useApp();
-  const totalCount = Object.values(app.cart).reduce((a, b) => a + b, 0);
   return React.createElement(
     "div",
     null,
-    React.createElement("span", { "data-testid": "cart-count" }, String(totalCount)),
     React.createElement("span", { "data-testid": "birth-name" }, app.birth?.name || "none"),
     React.createElement("span", { "data-testid": "lang" }, app.lang),
-    React.createElement("button", { onClick: () => app.addToCart("P1") }, "Add P1"),
-    React.createElement("button", { onClick: () => app.addToCart("P1") }, "Add P1 Again"),
-    React.createElement("button", { onClick: () => app.setCartQty("P1", 0) }, "Remove P1"),
-    React.createElement("button", { onClick: () => app.clearCart() }, "Clear Cart"),
     React.createElement(
       "button",
       {
@@ -64,7 +58,7 @@ function Harness() {
   );
 }
 
-describe("Cart logic, profile persistence, and locale key parity", () => {
+describe("Profile persistence, legacy cart cleanup, and locale key parity", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.stubGlobal(
@@ -110,22 +104,11 @@ describe("Cart logic, profile persistence, and locale key parity", () => {
     }
   });
 
-  it("manages cart add, quantity zero removal, clearCart, profile persistence, and deleteAllLocalData", async () => {
+  it("removes stale jyoti_cart on startup, persists profile, and clears local data on deleteAllLocalData", async () => {
+    localStorage.setItem("jyoti_cart", JSON.stringify({ P01: 2 }));
     const { container } = render(React.createElement(AppProvider, null, React.createElement(Harness)));
 
-    fireEvent.click(screen.getByText("Add P1"));
-    expect(screen.getByTestId("cart-count").textContent).toBe("1");
-    fireEvent.click(screen.getByText("Add P1 Again"));
-    expect(screen.getByTestId("cart-count").textContent).toBe("2");
-    expect(JSON.parse(localStorage.getItem("jyoti_cart") || "{}")).toEqual({ P1: 2 });
-
-    fireEvent.click(screen.getByText("Remove P1"));
-    expect(screen.getByTestId("cart-count").textContent).toBe("0");
-
-    fireEvent.click(screen.getByText("Add P1"));
-    expect(screen.getByTestId("cart-count").textContent).toBe("1");
-    fireEvent.click(screen.getByText("Clear Cart"));
-    expect(screen.getByTestId("cart-count").textContent).toBe("0");
+    await waitFor(() => expect(localStorage.getItem("jyoti_cart")).toBeNull());
 
     fireEvent.click(screen.getByText("Switch HI"));
     expect(screen.getByTestId("lang").textContent).toBe("hi");
@@ -138,7 +121,7 @@ describe("Cart logic, profile persistence, and locale key parity", () => {
     fireEvent.click(screen.getByText("Delete Data"));
     expect(screen.getByTestId("birth-name").textContent).toBe("none");
     expect(localStorage.getItem("jyoti_birth")).toBeNull();
-    expect(JSON.parse(localStorage.getItem("jyoti_cart") || "{}")).toEqual({});
+    expect(localStorage.getItem("jyoti_cart")).toBeNull();
     expect(container).toBeTruthy();
   });
 

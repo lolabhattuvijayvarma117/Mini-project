@@ -116,22 +116,10 @@ export interface ChatBasisChip {
   category?: string;
 }
 
-export interface Product {
-  product_id: string;
-  name: string;
-  category: string;
-  category_label?: string;
-  price_inr: number;
-  topics: string[];
-  description: string;
-  image_url: string;
-}
-
 export interface ChatReply {
   role: "assistant";
   content: string;
   chips?: ChatBasisChip[];
-  related?: Product[];
   suggestions?: string[];
   is_referral?: boolean;
   warnings?: string[];
@@ -210,20 +198,6 @@ export interface MatchingResponse {
   reference: string;
 }
 
-export interface OrderRecord {
-  id: string;
-  reference?: string;
-  items: { product_id?: string; name: string; qty: number; unit_price?: number; line_total?: number }[];
-  total: number;
-  name?: string;
-  phone?: string;
-  email?: string;
-  address?: string;
-  language?: Language;
-  status: "new" | "confirmed" | "shipped" | "cancelled";
-  created_at: string;
-}
-
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init);
   if (!res.ok) {
@@ -261,8 +235,7 @@ function placeQueryParams(place?: string | PlaceSelection | BirthInput | null): 
 }
 
 export const api = {
-  getStats: () => request<{ cities: number; places?: number; topics: number; products: number }>("/api/stats"),
-  getConfig: () => request<{ razorpay_enabled: boolean; razorpay_key_id: string | null; retention_days?: number }>("/api/config"),
+  getStats: () => request<{ cities: number; places?: number; topics: number }>("/api/stats"),
   getPlaceCountries: () => request<PlaceCountry[]>("/api/places/countries"),
   getPlaceStates: (country = "IN") =>
     request<PlaceState[]>(`/api/places/states?country=${encodeURIComponent(country)}`),
@@ -391,7 +364,6 @@ export const api = {
               content: evt.content || "",
               chips: evt.chips || [],
               suggestions: evt.suggestions || [],
-              related: evt.related || [],
               is_referral: Boolean(evt.is_referral),
               warnings: evt.warnings || [],
             });
@@ -435,67 +407,5 @@ export const api = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ partner_a, partner_b }),
-    }),
-  getProducts: (lang: Language, category = "All") =>
-    request<{ categories: string[]; category_labels?: Record<string, string>; products: Product[] }>(
-      `/api/products?lang=${lang}&category=${encodeURIComponent(category)}`
-    ),
-  createOrder: (payload: {
-    items: { product_id: string; qty: number }[];
-    name: string;
-    phone: string;
-    email: string;
-    address: string;
-    language: Language;
-  }) =>
-    request<OrderRecord>("/api/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }),
-  getOrder: (orderId: string) => request<OrderRecord>(`/api/orders/${encodeURIComponent(orderId)}`),
-  createRazorpayOrder: (payload: {
-    items: { product_id: string; qty: number }[];
-    name: string;
-    phone: string;
-    email: string;
-    address: string;
-    language: Language;
-  }) =>
-    request<{
-      razorpay_order_id: string;
-      amount: number;
-      currency: string;
-      key_id: string;
-    }>("/api/payments/razorpay/order", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }),
-  verifyRazorpayPayment: (payload: {
-    items: { product_id: string; qty: number }[];
-    name: string;
-    phone: string;
-    email: string;
-    address: string;
-    language: Language;
-    razorpay_order_id: string;
-    razorpay_payment_id: string;
-    razorpay_signature: string;
-  }) =>
-    request<OrderRecord>("/api/payments/razorpay/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }),
-  adminListOrders: (token: string) =>
-    request<{ orders: OrderRecord[] }>("/api/admin/orders", {
-      headers: { "X-Admin-Token": token },
-    }),
-  adminUpdateOrder: (token: string, orderId: string, status: OrderRecord["status"]) =>
-    request<OrderRecord>(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", "X-Admin-Token": token },
-      body: JSON.stringify({ status }),
     }),
 };

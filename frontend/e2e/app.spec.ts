@@ -40,11 +40,9 @@ const ALL_ROUTES = [
   "/kundli",
   "/matching",
   "/dasha",
-  "/shop",
   "/profile",
   "/privacy",
   "/terms",
-  "/admin",
   "/missing-page-404",
 ];
 
@@ -155,16 +153,11 @@ test("onboarding with state filter and type-ahead, attribution, every route EN &
   await page.getByRole("button", { name: "Calculate Match" }).click();
   await expect(page.getByText(/\/ 36/)).toBeVisible();
 
-  // Shop + Order placement
-  await page.goto("/shop");
-  await page.getByRole("button", { name: "Add to cart" }).first().click();
-  await page.getByLabel("Full name").fill("Asha Rao");
-  await page.getByLabel("Phone number").fill("+91 9876543210");
-  await page.getByLabel("Email address").fill("asha@example.com");
-  await page.getByLabel("Delivery address").fill("12 MG Road, Bengaluru 560001");
-  await page.getByRole("button", { name: "Place order" }).click();
-  await expect(page).toHaveURL(/\/order\/JY-/);
-  await expect(page.getByText("Order Confirmed")).toBeVisible();
+  // Removed shop/order/admin routes redirect to /
+  for (const legacyPath of ["/shop", "/order/JY-test", "/admin"]) {
+    await page.goto(legacyPath);
+    await expect(page).toHaveURL(/\/$/);
+  }
 
   // Profile: Delete my data
   await page.goto("/profile");
@@ -174,10 +167,10 @@ test("onboarding with state filter and type-ahead, attribution, every route EN &
   expect(pageErrors).toEqual([]);
 });
 
-test("onboarding with state & type-ahead and layout overflow + #F6D424 at 390px and 1280px", async ({ page }) => {
-  const routes = ["/", "/chat", "/horoscope", "/panchang", "/kundli", "/matching", "/dasha", "/shop", "/profile"];
+test("onboarding with state & type-ahead and layout overflow + #F6D424 at 360px, 768px, and 1280px", async ({ page }) => {
+  const routes = ["/", "/chat", "/horoscope", "/panchang", "/kundli", "/matching", "/dasha", "/profile"];
 
-  for (const width of [390, 1280]) {
+  for (const width of [360, 768, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
     await page.evaluate(() => localStorage.clear());
@@ -193,6 +186,12 @@ test("onboarding with state & type-ahead and layout overflow + #F6D424 at 390px 
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth
       );
       expect(overflow, `Horizontal overflow detected on ${route} at ${width}px`).toBe(false);
+
+      const headerFits = await page.evaluate(() => {
+        const hdr = document.querySelector(".header-inner");
+        return hdr ? hdr.scrollWidth <= document.documentElement.clientWidth + 1 : true;
+      });
+      expect(headerFits, `Header overflowed on ${route} at ${width}px`).toBe(true);
 
       const primaryBg = await page.evaluate(() => {
         const btn = document.querySelector(".btn-primary");

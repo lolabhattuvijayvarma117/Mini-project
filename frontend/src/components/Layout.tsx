@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
-import { Menu, ShoppingBag, Sparkles, X } from "lucide-react";
+import { Menu, Sparkles, X } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { OnboardingModal } from "./OnboardingModal";
 
 export function Layout() {
-  const { lang, setLang, t, cart, onboardingOpen, placeMigrationFailed } = useApp();
+  const { lang, setLang, t, onboardingOpen, placeMigrationFailed } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
-  const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
 
   const navItems = [
     { to: "/", label: t.nav.home, end: true },
@@ -17,7 +16,6 @@ export function Layout() {
     { to: "/kundli", label: t.nav.kundli },
     { to: "/matching", label: t.nav.matching },
     { to: "/dasha", label: t.nav.dasha },
-    { to: "/shop", label: t.nav.shop },
     { to: "/profile", label: t.nav.profile },
   ];
 
@@ -64,11 +62,6 @@ export function Layout() {
                 हिं
               </button>
             </div>
-
-            <Link to="/shop" className="btn" aria-label={t.nav.shop} style={{ minHeight: 40, padding: "6px 10px" }}>
-              <ShoppingBag size={17} aria-hidden="true" />
-              <span>{cartCount}</span>
-            </Link>
 
             <button
               type="button"

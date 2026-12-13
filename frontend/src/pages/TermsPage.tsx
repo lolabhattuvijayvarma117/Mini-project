@@ -3,15 +3,12 @@ import { useApp } from "../context/AppContext";
 export function TermsPage() {
   const { t } = useApp();
 
-  const ownerName = (import.meta.env.VITE_SHOP_OWNER_NAME || "").trim();
-  const shopAddress = (import.meta.env.VITE_SHOP_ADDRESS || "").trim();
+  const operatorName = (import.meta.env.VITE_OPERATOR_NAME || import.meta.env.VITE_SHOP_OWNER_NAME || "").trim();
+  const operatorAddress = (import.meta.env.VITE_OPERATOR_ADDRESS || import.meta.env.VITE_SHOP_ADDRESS || "").trim();
   const contactEmail = (import.meta.env.VITE_CONTACT_EMAIL || "").trim();
   const grievanceContact = (import.meta.env.VITE_GRIEVANCE_CONTACT || "").trim();
-  const shippingPolicy = (import.meta.env.VITE_SHIPPING_POLICY || "").trim();
-  const cancellationPolicy = (import.meta.env.VITE_CANCELLATION_POLICY || "").trim();
-  const refundPolicy = (import.meta.env.VITE_REFUND_POLICY || "").trim();
 
-  const hasOperatorDetails = Boolean(ownerName || shopAddress || contactEmail || grievanceContact);
+  const hasOperatorDetails = Boolean(operatorName || operatorAddress || contactEmail || grievanceContact);
 
   return (
     <article className="card" style={{ maxWidth: 760, margin: "0 auto" }}>
@@ -27,14 +24,14 @@ export function TermsPage() {
         <section style={{ marginTop: 20 }}>
           <h2 style={{ fontSize: "1.15rem" }}>{t.terms.operatorHeading}</h2>
           <ul>
-            {ownerName && (
+            {operatorName && (
               <li style={{ marginBottom: 6 }}>
-                <strong>{t.terms.ownerLabel}:</strong> {ownerName}
+                <strong>{t.terms.ownerLabel}:</strong> {operatorName}
               </li>
             )}
-            {shopAddress && (
+            {operatorAddress && (
               <li style={{ marginBottom: 6 }}>
-                <strong>{t.terms.addressLabel}:</strong> {shopAddress}
+                <strong>{t.terms.addressLabel}:</strong> {operatorAddress}
               </li>
             )}
             {contactEmail && (
@@ -48,27 +45,6 @@ export function TermsPage() {
               </li>
             )}
           </ul>
-        </section>
-      )}
-
-      {shippingPolicy && (
-        <section style={{ marginTop: 18 }}>
-          <h2 style={{ fontSize: "1.1rem" }}>{t.terms.shippingHeading}</h2>
-          <p>{shippingPolicy}</p>
-        </section>
-      )}
-
-      {cancellationPolicy && (
-        <section style={{ marginTop: 18 }}>
-          <h2 style={{ fontSize: "1.1rem" }}>{t.terms.cancellationHeading}</h2>
-          <p>{cancellationPolicy}</p>
-        </section>
-      )}
-
-      {refundPolicy && (
-        <section style={{ marginTop: 18 }}>
-          <h2 style={{ fontSize: "1.1rem" }}>{t.terms.refundHeading}</h2>
-          <p>{refundPolicy}</p>
         </section>
       )}
     </article>

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { api, ChatReply, TopicItem } from "../api/client";
 import { ChartBasisChips } from "../components/ChartBasisChips";
 import { StoredChatMessage, useApp } from "../context/AppContext";
@@ -23,7 +22,6 @@ export function ChatPage() {
     chatMessages,
     setChatMessages,
     clearChat,
-    addToCart,
   } = useApp();
 
   const [topics, setTopics] = useState<TopicItem[]>([]);
@@ -281,35 +279,6 @@ export function ChatPage() {
                 )}
 
                 <ChartBasisChips chips={m.reply?.chips} />
-
-                {m.reply?.related && m.reply.related.length > 0 && (
-                  <div style={{ marginTop: 14 }}>
-                    <h4 style={{ fontSize: "0.92rem", marginBottom: 8 }}>{t.chat.relatedItems}</h4>
-                    <div className="grid-3">
-                      {m.reply.related.map((p) => (
-                        <div key={p.product_id} className="card product-card">
-                          <img src={p.image_url} alt={p.name} className="product-img" />
-                          <div style={{ fontWeight: 700 }}>{p.name}</div>
-                          <div style={{ color: "var(--text)", fontWeight: 700, margin: "4px 0" }}>₹{p.price_inr}</div>
-                          <p className="muted" style={{ fontSize: "0.85rem", flexGrow: 1 }}>{p.description}</p>
-                          <div style={{ display: "flex", gap: 8 }}>
-                            <button
-                              type="button"
-                              className="btn"
-                              style={{ flex: 1 }}
-                              onClick={() => addToCart(p.product_id)}
-                            >
-                              {t.shop.addToCart}
-                            </button>
-                            <Link to="/shop" className="btn">
-                              {t.nav.shop}
-                            </Link>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
 
                 <div className="chat-actions">
                   <button

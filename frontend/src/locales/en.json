@@ -9,7 +9,6 @@
     "kundli": "Kundli",
     "matching": "Matching",
     "dasha": "Dasha",
-    "shop": "Shop",
     "profile": "Profile",
     "menuToggle": "Toggle navigation menu"
   },
@@ -73,7 +72,7 @@
     "stats": {
       "cities": "Places",
       "topics": "Question topics",
-      "products": "Shop items"
+      "nakshatras": "Nakshatras"
     },
     "chartReady": "Active profile",
     "noProfile": "Enter your birth details once to unlock your personalized Kundli, AI chat, horoscope, and dasha timeline.",
@@ -90,9 +89,7 @@
       "matchingTitle": "Compatibility",
       "matchingDesc": "36-point Ashtakoota matching from two birth charts.",
       "dashaTitle": "Dasha Timeline",
-      "dashaDesc": "120-year Vimshottari Mahadasha and Antardasha schedule.",
-      "shopTitle": "Vedic Shop",
-      "shopDesc": "Curated meditation, ritual and stationery items with order request checkout."
+      "dashaDesc": "120-year Vimshottari Mahadasha and Antardasha schedule."
     }
   },
   "chat": {
@@ -110,7 +107,6 @@
     "copied": "Copied",
     "rateLimited": "You have reached the message limit for now. Please try again shortly.",
     "tryAgainShortly": "Could not generate an answer right now. Please try again shortly.",
-    "relatedItems": "Related items",
     "unknownTimeNotice": "No exact birth time was entered, so noon (12:00) is used and house placements are approximate.",
     "setupFirst": "Please enter your birth details first so JyotishGPT can calculate your chart.",
     "setupBtn": "Enter birth details",
@@ -208,36 +204,6 @@
     "start": "Start",
     "end": "End"
   },
-  "shop": {
-    "title": "Vedic Essentials Shop",
-    "subtitle": "Curated meditation, decor and stationery items. Prices in Indian Rupees (₹).",
-    "all": "All",
-    "addToCart": "Add to cart",
-    "cartTitle": "Your Cart",
-    "emptyCart": "Your cart is empty.",
-    "clearCart": "Clear cart",
-    "total": "Total",
-    "checkoutTitle": "Order & Delivery Details",
-    "noOnlinePayment": "No payment is taken online. We will contact you to confirm your order and delivery.",
-    "name": "Full name",
-    "phone": "Phone number",
-    "email": "Email address",
-    "address": "Delivery address",
-    "placeOrder": "Place order",
-    "payNow": "Proceed to payment",
-    "submitting": "Submitting order...",
-    "itemCol": "Item",
-    "qty": "Qty",
-    "price": "Price"
-  },
-  "order": {
-    "title": "Order Confirmed",
-    "orderId": "Order ID",
-    "status": "Status",
-    "total": "Total",
-    "notice": "No payment is taken online. We will contact you to confirm your order and delivery.",
-    "backToShop": "Back to shop"
-  },
   "profile": {
     "title": "Your Profile",
     "subtitle": "Your birth details and chat history stay in your browser's local storage.",
@@ -245,19 +211,18 @@
     "save": "Save changes",
     "saved": "Profile updated.",
     "deleteBtn": "Delete my data",
-    "deleted": "All local profile data, chart history, and cart items have been cleared."
+    "deleted": "All local profile data and chat history have been cleared."
   },
   "privacy": {
     "title": "Privacy Policy",
-    "intro": "JyotishGPT respects your privacy. Birth details, chat history, and cart items stay in your browser's local storage until you clear them.",
+    "intro": "JyotishGPT respects your privacy. Birth details and chat history stay in your browser's local storage until you clear them.",
     "points": [
       "Your birth details and chat questions are sent to the JyotishGPT server to compute sidereal chart placements, transits, dashas, and matching scores.",
       "Questions and computed chart details are processed by external AI service providers to compose replies. On some providers, free-tier terms may allow the provider to use submitted text to improve their services.",
-      "Shop checkout details (name, phone, email, delivery address, items, and order total) are stored on the server solely to confirm and fulfil your order.",
-      "You can remove all locally stored birth details, chat messages, and cart items anytime using 'Delete my data' on the Profile page."
+      "The server stores no personal data beyond what is needed to process requests: only temporary rate-limit counters and daily AI provider usage counters are kept on the server, never your birth details or question text.",
+      "You can remove all locally stored birth details and chat messages anytime using 'Delete my data' on the Profile page."
     ],
-    "retentionNote": "Stored order records are retained for {days} days.",
-    "deletionNote": "To request deletion of server-stored order records, email {email}.",
+    "contactNote": "For privacy inquiries or questions about this service, email {email}.",
     "attributionHeading": "Geographic Data Attribution",
     "attributionNote": "Modified to filter populated places and standardize state and union territory names. Provided as-is without warranty."
   },
@@ -266,17 +231,13 @@
     "intro": "JyotishGPT is an AI astrologer intended strictly for education, cultural exploration, and personal reflection.",
     "points": [
       "Readings describe traditional astrological patterns as tendencies, never guaranteed outcomes or predictions.",
-      "JyotishGPT does not provide medical, legal, psychological, or financial investment advice. Always consult qualified professionals for health, legal, or financial decisions.",
-      "Shop orders placed without online payment are order requests; the shop owner will confirm availability and delivery directly."
+      "JyotishGPT does not provide medical, legal, psychological, or financial investment advice. Always consult qualified professionals for health, legal, or financial decisions."
     ],
-    "operatorHeading": "Shop & Legal Information",
+    "operatorHeading": "Operator & Legal Information",
     "ownerLabel": "Operator",
     "addressLabel": "Address",
     "contactLabel": "Contact email",
-    "grievanceLabel": "Grievance contact",
-    "shippingHeading": "Shipping Policy",
-    "cancellationHeading": "Cancellation Policy",
-    "refundHeading": "Refund Policy"
+    "grievanceLabel": "Grievance contact"
   },
   "notFound": {
     "title": "Page not found",

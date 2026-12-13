@@ -16,8 +16,9 @@ const STORAGE_KEYS = {
   birth: "jyoti_birth",
   onboarded: "jyoti_onboarded",
   chat: "jyoti_chat_history",
-  cart: "jyoti_cart",
 };
+
+const LEGACY_CART_KEY = "jyoti_cart";
 
 const LOCALES = { en, hi };
 
@@ -60,10 +61,6 @@ interface AppContextValue {
   chatMessages: StoredChatMessage[];
   setChatMessages: React.Dispatch<React.SetStateAction<StoredChatMessage[]>>;
   clearChat: () => void;
-  cart: Record<string, number>;
-  addToCart: (productId: string) => void;
-  setCartQty: (productId: string, qty: number) => void;
-  clearCart: () => void;
   deleteAllLocalData: () => void;
 }
 
@@ -99,7 +96,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [chatMessages, setChatMessages] = useState<StoredChatMessage[]>(() =>
     readJson<StoredChatMessage[]>(STORAGE_KEYS.chat, [])
   );
-  const [cart, setCart] = useState<Record<string, number>>(() => readJson<Record<string, number>>(STORAGE_KEYS.cart, {}));
+
+  useEffect(() => {
+    try {
+      localStorage.removeItem(LEGACY_CART_KEY);
+    } catch {
+      /* ignore localStorage removal errors */
+    }
+  }, []);
 
   const setLang = (next: Language) => {
     setLangState(next);
@@ -190,34 +194,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem(STORAGE_KEYS.chat);
   };
 
-  const addToCart = (productId: string) => {
-    setCart((prev) => ({ ...prev, [productId]: (prev[productId] || 0) + 1 }));
-  };
-
-  const setCartQty = (productId: string, qty: number) => {
-    setCart((prev) => {
-      const copy = { ...prev };
-      if (qty <= 0) {
-        delete copy[productId];
-      } else {
-        copy[productId] = qty;
-      }
-      return copy;
-    });
-  };
-
-  const clearCart = () => {
-    setCart({});
-    localStorage.removeItem(STORAGE_KEYS.cart);
-  };
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(cart));
-  }, [cart]);
-
   const deleteAllLocalData = () => {
     Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
     try {
+      localStorage.removeItem(LEGACY_CART_KEY);
       sessionStorage.removeItem(CHART_CACHE_KEY);
     } catch {
       /* ignore */
@@ -226,7 +206,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setPlaceMigrationFailed(false);
     setChartResp(null);
     setChatMessages([]);
-    setCart({});
     setOnboardedState(false);
   };
 
@@ -249,10 +228,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         chatMessages,
         setChatMessages,
         clearChat,
-        cart,
-        addToCart,
-        setCartQty,
-        clearCart,
         deleteAllLocalData,
       }}
     >

@@ -705,22 +705,6 @@ table.data-table tr:last-child td {
   border-radius: 999px;
 }
 
-/* Product Card */
-.product-card {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.product-img {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  border-radius: 14px;
-  margin-bottom: 10px;
-  background: var(--background-to);
-}
-
 /* Onboarding Modal */
 .modal-backdrop {
   position: fixed;
