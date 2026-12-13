@@ -1,11 +1,10 @@
-"""SQLAlchemy database engine, models, cleanup job, and Postgres/SQLite checks."""
+"""SQLAlchemy database engine, models, and Postgres/SQLite checks."""
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
 from typing import Generator
 
-from sqlalchemy import JSON, DateTime, Float, Integer, String, Text, create_engine
+from sqlalchemy import Float, Integer, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 from config import get_settings, normalize_database_url
@@ -14,43 +13,6 @@ from migrations import run_migrations
 
 class Base(DeclarativeBase):
     pass
-
-
-class Order(Base):
-    __tablename__ = "orders"
-
-    id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    reference: Mapped[str] = mapped_column(String(24), nullable=False, default="")
-    items: Mapped[list[dict]] = mapped_column(JSON, nullable=False)
-    total: Mapped[int] = mapped_column(Integer, nullable=False)
-    name: Mapped[str] = mapped_column(String(120), nullable=False)
-    phone: Mapped[str] = mapped_column(String(32), nullable=False)
-    email: Mapped[str] = mapped_column(String(160), nullable=False)
-    address: Mapped[str] = mapped_column(Text, nullable=False)
-    language: Mapped[str] = mapped_column(String(8), nullable=False, default="en")
-    status: Mapped[str] = mapped_column(String(24), nullable=False, default="new")
-    razorpay_order_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    razorpay_payment_id: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
-    )
-
-
-class PendingPayment(Base):
-    __tablename__ = "pending_payments"
-
-    razorpay_order_id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    reference: Mapped[str] = mapped_column(String(24), nullable=False, default="")
-    items: Mapped[list[dict]] = mapped_column(JSON, nullable=False)
-    total: Mapped[int] = mapped_column(Integer, nullable=False)
-    name: Mapped[str] = mapped_column(String(120), nullable=False)
-    phone: Mapped[str] = mapped_column(String(32), nullable=False)
-    email: Mapped[str] = mapped_column(String(160), nullable=False)
-    address: Mapped[str] = mapped_column(Text, nullable=False)
-    language: Mapped[str] = mapped_column(String(8), nullable=False, default="en")
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
-    )
 
 
 class ProviderUsage(Base):
@@ -113,26 +75,3 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
-
-
-def cleanup_expired_orders(
-    retention_days: int,
-    database_url: str | None = None,
-    now_utc: datetime | None = None,
-) -> int:
-    """Delete orders and stale pending payments older than retention_days."""
-    if retention_days <= 0:
-        return 0
-    cutoff = (now_utc or datetime.now(timezone.utc)) - timedelta(days=retention_days)
-    pending_cutoff = (now_utc or datetime.now(timezone.utc)) - timedelta(days=min(retention_days, 7))
-    SessionLocal = get_session_factory(database_url)
-    removed = 0
-    with SessionLocal() as session:
-        removed += session.query(Order).filter(Order.created_at < cutoff).delete(synchronize_session=False)
-        removed += (
-            session.query(PendingPayment)
-            .filter(PendingPayment.created_at < pending_cutoff)
-            .delete(synchronize_session=False)
-        )
-        session.commit()
-    return removed

@@ -6,29 +6,30 @@ A production monorepo pairing a **React + TypeScript** frontend (static deploy o
 
 ```
 .
-├── .github/workflows/ci.yml    # Ruff, Pytest, ESLint, color/locale scans, Vitest, Vite, Playwright & Docker build
+├── .github/workflows/ci.yml    # Ruff, Pytest, ESLint, color/locale/commerce scans, Vitest, Vite, Playwright & Docker build
 ├── Dockerfile                  # Non-root production container (+ built SPA, GeoNames places DB, --proxy-headers)
-├── docker-compose.yml          # Local backend + PostgreSQL 16 stack
+├── docker-compose.yml          # Local app + PostgreSQL 16 stack
 ├── render.yaml                 # Render Docker web service + managed Postgres blueprint
-├── vercel.json                 # Vercel static frontend build + /api/* rewrite to Render backend
+├── vercel.json                 # Vercel static frontend build, legacy redirects, & /api/* rewrite to Render backend
 ├── .env.example                # All backend & frontend environment variables (empty values)
 ├── scripts/
 │   ├── build_places.py         # Builds backend/data/places.sqlite from GeoNames (CC BY 4.0)
 │   ├── validate_passages.py    # Validates optional verified classical passages in data/passages/*.jsonl
 │   ├── eval_agent.py           # Manual live LLM evaluation harness over data/eval/agent_questions.jsonl
-│   └── check_colors.py         # Enforces zero hardcoded colors outside design_tokens.json
+│   ├── check_colors.py         # Enforces zero hardcoded colors outside design_tokens.json
+│   └── check_no_shop.py        # Ensures no e-commerce leftovers return in the repo
 ├── data/
 │   ├── passages/               # Optional owner-curated verified classical passages (empty by default)
 │   └── eval/agent_questions.jsonl  # 150+ evaluation prompts (EN/HI/mixed, sensitive, injection, off-topic)
 ├── backend/
 │   ├── requirements.txt        # Pinned Python dependencies (psycopg[binary], openai, anthropic, redis, etc.)
-│   ├── app/                    # FastAPI API, astronomy, places, llm.py, guards.py, astro_agent.py, PDF, migrations
-│   ├── data/                   # transit_rules.csv, daily.csv, products*.csv, ashtakoota.json, places_fixture.sqlite
-│   └── tests/                  # Pytest suite (chart, places, shop, hardening, fake-client LLM/agent tests)
+│   ├── app/                    # FastAPI app, astronomy, places, llm.py, guards.py, astro_agent.py, PDF, migrations
+│   ├── data/                   # transit_rules.csv, daily.csv, ashtakoota.json, places_fixture.sqlite
+│   └── tests/                  # Pytest suite (chart, places, hardening, fake-client LLM/agent tests)
 └── frontend/
     ├── package.json
     ├── scripts/scan-locales.mjs
-    ├── e2e/app.spec.ts         # Playwright E2E suite (EN & HI, streaming chat, onboarding, checkout, overflow)
+    ├── e2e/app.spec.ts         # Playwright E2E suite (EN & HI, streaming chat, onboarding, redirects, overflow)
     └── src/                    # React pages, components, locales (en.json, hi.json)
 ```
 
@@ -39,7 +40,7 @@ A production monorepo pairing a **React + TypeScript** frontend (static deploy o
   - Supports **context mode** (`LLM_MODE=context`, single request per turn with compact computed JSON chart + 9-body transits + 12-month dasha transitions + doshas + today's panchang) and **tools mode** (`LLM_MODE=tools`, bounded 3-step tool-calling loop).
   - Pre/post guards (`guards.py`): keyword + sensitive-exemplar referral gate (`health`, `legal`, `investment`, `self-harm`), injection & off-topic guard (`keyword` first-line `OK`/`REFER` or `llm` classifier mode), chart/dasha/date fact checker with single-retry correction, provider/model name output sanitizer, Hindi script check, and `"Based on your chart"` expandable chips sourced strictly from computed data.
 - **Full GeoNames Places Database (`/api/places/*`):** Every populated India location + worldwide cities ≥ 15,000 population (`places.sqlite`), state/UT filter, 250ms debounced ARIA combobox supporting English and Devanagari (`काकीनाडा`), popular city chips, and manual coordinates. Place data from GeoNames (`geonames.org`), licensed CC BY 4.0.
-- **Horoscope, Panchang, Kundli + PDF, Ashtakoota Matching, Dasha, Shop & Admin:** Same deterministic Swiss Ephemeris calculations (`transit_rules.csv` / `daily.csv` for Moon-transit horoscope), downloadable PDF report (`Plain-Language Overview` without rule tables), server-priced orders & idempotent Razorpay verification, and `/admin` protected by `ADMIN_TOKEN`.
+- **Horoscope (`/horoscope`), Panchang (`/panchang`), Kundli & PDF (`/kundli`), Matching (`/matching`), Dasha (`/dasha`), Profile (`/profile`):** Bilingual EN/HI interface, deterministic Swiss Ephemeris calculations (`transit_rules.csv` / `daily.csv` for Moon-transit horoscope), 36-point Ashtakoota matching, downloadable PDF report (`Plain-Language Overview`), rate limiting, security headers, and operator-only `/api/health/llm` protected by `ADMIN_TOKEN`.
 
 ## LLM Provider Setup (Free Tiers & Paid Upgrades)
 
@@ -84,10 +85,10 @@ python scripts/eval_agent.py --dataset data/eval/agent_questions.jsonl
 
 ## Deployment (Render Docker Backend + Vercel Static Frontend)
 
-1. **Backend (Render):** Connect the repo using `render.yaml` (`jyotishgpt-web` Docker service + `jyotishgpt-db` PostgreSQL). During `docker build`, `scripts/build_places.py --min-places 100000` bakes the full GeoNames places SQLite database into the image so zero downloads happen at runtime. Configure secret env vars (`ADMIN_TOKEN`, LLM keys/models, `RAZORPAY_*`, `OWNER_EMAIL`, email credentials, `CORS_ORIGINS`) in Render.
-2. **Frontend (Vercel):** Connect the same repo on Vercel. `vercel.json` builds the static Vite app (`frontend/dist`) and rewrites `/api/(.*)` to your Render backend URL (update the destination host in `vercel.json` if your Render service URL differs). Set `VITE_*` legal/contact variables in Vercel if you want them shown on `/privacy` and `/terms`.
-3. **Database & Backups:** `ENVIRONMENT=production` enforces a non-SQLite `DATABASE_URL` (`postgresql+psycopg://`) and runs versioned migrations automatically (`backend/app/migrations.py`). Enable scheduled Postgres snapshots on Render and periodically verify restore drills. Expired order records are pruned by `RETENTION_DAYS` cleanup on startup.
-4. **Monitoring & Uptime:** Configure an external uptime monitor (e.g., UptimeRobot or Render health checks) against `GET /api/health` every 5 minutes. Operators can inspect non-secret provider availability, cooldown remaining seconds, and remaining daily caps via `GET /api/health/llm` with header `X-Admin-Token: <ADMIN_TOKEN>`. Server logs record only provider ID, latency, status, and token counts—never request bodies, birth details, or contact details.
+1. **Backend (Render):** Connect the repo using `render.yaml` (`jyotishgpt-web` Docker service + `jyotishgpt-db` PostgreSQL). During `docker build`, `scripts/build_places.py --min-places 100000` bakes the full GeoNames places SQLite database into the image so zero downloads happen at runtime. Configure secret env vars (`ADMIN_TOKEN`, LLM keys/models, `CORS_ORIGINS`) in Render.
+2. **Frontend (Vercel):** Connect the same repo on Vercel. `vercel.json` builds the static Vite app (`frontend/dist`) and rewrites `/api/(.*)` to your Render backend URL. Set `VITE_OPERATOR_NAME`, `VITE_OPERATOR_ADDRESS`, `VITE_CONTACT_EMAIL`, and `VITE_GRIEVANCE_CONTACT` in Vercel if you want them shown on `/privacy` and `/terms`.
+3. **Database & Backups:** `ENVIRONMENT=production` enforces a non-SQLite `DATABASE_URL` (`postgresql+psycopg://`) and runs versioned migrations automatically (`backend/app/migrations.py`). Enable scheduled Postgres snapshots on Render and periodically verify restore drills.
+4. **Monitoring & Uptime:** Configure an external uptime monitor (e.g., UptimeRobot or Render health checks) against `GET /api/health` every 5 minutes. `ADMIN_TOKEN` protects `GET /api/health/llm`, which reports non-secret provider availability, cooldown remaining seconds, and remaining daily caps. Server logs record only provider ID, latency, status, and token counts—never request bodies, birth details, or user text.
 
 ## Disclaimer
 

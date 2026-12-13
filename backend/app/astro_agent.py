@@ -15,7 +15,6 @@ import cities as cities_mod
 import guards
 import llm as llm_mod
 import rag as rag_mod
-import shop as shop_mod
 from config import get_settings
 
 _CACHE_LOCK = threading.Lock()
@@ -27,12 +26,6 @@ VAGUE_QUESTION_RE = re.compile(
     r"\b(?:how will my future be|what does my future hold|my future|tell me about my life|"
     r"overall future|what lies ahead|life ahead|anything about me|"
     r"मेरा भविष्य कैसा रहेगा|मेरा भविष्य|मेरे जीवन के बारे में बताएं)\b",
-    re.IGNORECASE,
-)
-
-PRODUCT_HINT_RE = re.compile(
-    r"\b(?:meditation|spiritual|focus|study|calm|peace|home|travel|routine|journal|planner|"
-    r"ध्यान|शांति|पढ़ाई|यात्रा|घर)\b",
     re.IGNORECASE,
 )
 
@@ -387,18 +380,6 @@ def build_tool_schemas() -> list[dict[str, Any]]:
                 },
             },
         },
-        {
-            "type": "function",
-            "function": {
-                "name": "suggest_products",
-                "description": "Suggest relevant curated shop items on allowed non-financial, non-relationship topics.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {"topic": {"type": "string"}},
-                    "required": ["topic"],
-                },
-            },
-        },
     ]
     if rag_mod.has_verified_classical_passages():
         schemas.append({
@@ -423,7 +404,6 @@ def _execute_tool(
     city: dict[str, Any],
     lang: str,
     collected_chips: list[dict[str, str]],
-    collected_products: list[dict[str, Any]],
 ) -> str:
     now_loc = chart_mod.now_in_zone(city["tz"])
 
@@ -549,17 +529,6 @@ def _execute_tool(
             payload = {"total": match_res["total"], "max_total": 36, "kootas": match_res["kootas"]}
         except Exception as exc:
             payload = {"error": f"Invalid partner birth details: {exc}"}
-    elif name == "suggest_products":
-        topic = str(args.get("topic") or "").strip().lower()
-        prods = shop_mod.load_products(lang=lang)
-        rel = shop_mod.related_products([topic], prods, limit=3)
-        for p in rel:
-            if not any(x["product_id"] == p["product_id"] for x in collected_products):
-                collected_products.append(p)
-        payload = {
-            "note": "Items are cultural or practical tools for focus and reflection only, never remedies that guarantee outcomes.",
-            "products": [{"product_id": p["product_id"], "name": p["name"], "price_inr": p["price_inr"]} for p in rel],
-        }
     elif name == "search_classical_sources" and rag_mod.has_verified_classical_passages():
         query = str(args.get("query") or "")
         rows = rag_mod.search_classical_sources(query, top_k=3)
@@ -653,7 +622,6 @@ def _run_context_or_tools(
     reply_lang: str,
     llm_mode: str,
     collected_chips: list[dict[str, str]],
-    collected_products: list[dict[str, Any]],
     provider_order: list[str] | None = None,
 ) -> tuple[str, str]:
     """Run context mode or up-to-3-iteration tools loop. Returns (raw_text, used_provider_id)."""
@@ -687,7 +655,6 @@ def _run_context_or_tools(
                 city,
                 reply_lang,
                 collected_chips,
-                collected_products,
             )
             msgs.append({
                 "role": "tool",
@@ -698,25 +665,6 @@ def _run_context_or_tools(
     # If model exhausted 3 tool iterations without final text, request final synthesis without tools
     final_res = llm_mod.chat(messages=msgs, tools=None, temperature=0.3, provider_order=provider_order)
     return final_res.text, final_res.provider_id or used_provider
-
-
-def _suggest_products_if_applicable(message: str, reply_lang: str) -> list[dict[str, Any]]:
-    if not PRODUCT_HINT_RE.search(message or ""):
-        return []
-    prods = shop_mod.load_products(lang=reply_lang)
-    candidate_topics: list[str] = []
-    low = (message or "").lower()
-    if any(w in low for w in ("meditation", "spiritual", "peace", "calm", "ध्यान", "शांति")):
-        candidate_topics.append("personality")
-    if any(w in low for w in ("study", "focus", "planner", "routine", "पढ़ाई")):
-        candidate_topics.append("career")
-    if any(w in low for w in ("travel", "यात्रा")):
-        candidate_topics.append("travel")
-    if any(w in low for w in ("home", "घर")):
-        candidate_topics.append("home")
-    if not candidate_topics:
-        return []
-    return shop_mod.related_products(candidate_topics, prods, limit=3)
 
 
 def run_agent_chat(
@@ -740,7 +688,6 @@ def run_agent_chat(
             "content": guards.referral_message(reply_lang),
             "chips": [],
             "suggestions": [],
-            "related": [],
             "is_referral": True,
             "warnings": [],
         }
@@ -750,7 +697,6 @@ def run_agent_chat(
             "content": guards.INJECTION_REDIRECT_HI if reply_lang == "hi" else guards.INJECTION_REDIRECT_EN,
             "chips": [],
             "suggestions": [],
-            "related": [],
             "is_referral": False,
             "warnings": [],
         }
@@ -760,7 +706,6 @@ def run_agent_chat(
             "content": guards.OFF_TOPIC_REDIRECT_HI if reply_lang == "hi" else guards.OFF_TOPIC_REDIRECT_EN,
             "chips": [],
             "suggestions": [],
-            "related": [],
             "is_referral": False,
             "warnings": [],
         }
@@ -787,12 +732,11 @@ def run_agent_chat(
         )
 
     tool_chips: list[dict[str, str]] = []
-    tool_products: list[dict[str, Any]] = []
     warnings: list[str] = []
 
     try:
         raw_text, used_provider = _run_context_or_tools(
-            base_sys, message, history, summary, chart_data, city, reply_lang, cfg.llm_mode, tool_chips, tool_products
+            base_sys, message, history, summary, chart_data, city, reply_lang, cfg.llm_mode, tool_chips
         )
     except llm_mod.AllProvidersFailedError:
         return {
@@ -800,7 +744,6 @@ def run_agent_chat(
             "content": plain_chart_summary(chart_data, dasha_info, reply_lang),
             "chips": default_chips,
             "suggestions": [],
-            "related": [],
             "is_referral": False,
             "warnings": [],
         }
@@ -814,7 +757,6 @@ def run_agent_chat(
                 "content": guards.referral_message(reply_lang),
                 "chips": [],
                 "suggestions": [],
-                "related": [],
                 "is_referral": True,
                 "warnings": [],
             }
@@ -824,7 +766,7 @@ def run_agent_chat(
     if not raw_text or len(raw_text.strip()) < 8:
         try:
             raw_text, used_provider = _run_context_or_tools(
-                base_sys, message, history, summary, chart_data, city, reply_lang, cfg.llm_mode, tool_chips, tool_products
+                base_sys, message, history, summary, chart_data, city, reply_lang, cfg.llm_mode, tool_chips
             )
             if cfg.guard_mode == "keyword":
                 v2, b2 = guards.parse_ok_or_refer(raw_text)
@@ -834,7 +776,6 @@ def run_agent_chat(
                         "content": guards.referral_message(reply_lang),
                         "chips": [],
                         "suggestions": [],
-                        "related": [],
                         "is_referral": True,
                         "warnings": [],
                     }
@@ -848,7 +789,6 @@ def run_agent_chat(
             "content": plain_chart_summary(chart_data, dasha_info, reply_lang),
             "chips": tool_chips or default_chips,
             "suggestions": [],
-            "related": [],
             "is_referral": False,
             "warnings": [],
         }
@@ -868,7 +808,6 @@ def run_agent_chat(
                     reply_lang,
                     cfg.llm_mode,
                     tool_chips,
-                    tool_products,
                     provider_order=remaining_order,
                 )
                 if cfg.guard_mode == "keyword":
@@ -884,7 +823,7 @@ def run_agent_chat(
         correction_sys = base_sys + f"\n\nCorrection notice (mandatory): Fix these chart facts strictly: {hint}"
         try:
             regen_text, _ = _run_context_or_tools(
-                correction_sys, message, history, summary, chart_data, city, reply_lang, cfg.llm_mode, tool_chips, tool_products
+                correction_sys, message, history, summary, chart_data, city, reply_lang, cfg.llm_mode, tool_chips
             )
             if cfg.guard_mode == "keyword":
                 v3, b3 = guards.parse_ok_or_refer(regen_text)
@@ -900,14 +839,12 @@ def run_agent_chat(
 
     chips = tool_chips if tool_chips else default_chips
     suggestions = _vague_followups(reply_lang) if VAGUE_QUESTION_RE.search(message or "") else []
-    related = tool_products or _suggest_products_if_applicable(message, reply_lang)
 
     result = {
         "role": "assistant",
         "content": final_text,
         "chips": chips,
         "suggestions": suggestions,
-        "related": related,
         "is_referral": False,
         "warnings": warnings,
     }
@@ -983,7 +920,6 @@ def stream_agent_chat(
                                 "content": ref_msg,
                                 "chips": [],
                                 "suggestions": [],
-                                "related": [],
                                 "is_referral": True,
                                 "warnings": [],
                             }
@@ -1002,7 +938,6 @@ def stream_agent_chat(
             "content": plain_chart_summary(chart_data, dasha_info, reply_lang),
             "chips": default_chips,
             "suggestions": [],
-            "related": [],
             "is_referral": False,
             "warnings": [],
         }
@@ -1021,7 +956,6 @@ def stream_agent_chat(
                 "content": ref_msg,
                 "chips": [],
                 "suggestions": [],
-                "related": [],
                 "is_referral": True,
                 "warnings": [],
             }
@@ -1051,7 +985,7 @@ def stream_agent_chat(
         remaining = [p for p in cfg.llm_provider_order if p != used_provider]
         if remaining:
             try:
-                rt, _ = _run_context_or_tools(base_sys, message, history, summary, chart_data, city, reply_lang, "context", [], [], provider_order=remaining)
+                rt, _ = _run_context_or_tools(base_sys, message, history, summary, chart_data, city, reply_lang, "context", [], provider_order=remaining)
                 if cfg.guard_mode == "keyword":
                     _, rt = guards.parse_ok_or_refer(rt)
                 if rt and guards.matches_requested_language(rt, reply_lang):
@@ -1071,7 +1005,6 @@ def stream_agent_chat(
                 city,
                 reply_lang,
                 "context",
-                [],
                 [],
             )
             if cfg.guard_mode == "keyword":
@@ -1094,7 +1027,6 @@ def stream_agent_chat(
         "content": final_text,
         "chips": default_chips,
         "suggestions": _vague_followups(reply_lang) if VAGUE_QUESTION_RE.search(message or "") else [],
-        "related": _suggest_products_if_applicable(message, reply_lang),
         "is_referral": False,
         "warnings": [],
     }

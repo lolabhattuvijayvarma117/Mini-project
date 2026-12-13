@@ -2,25 +2,19 @@
 
 from __future__ import annotations
 
-import hashlib
 import hmac
 import json
-import re
-import secrets
 import sys
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import available_timezones
 
-import httpx
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
 
 APP_DIR = Path(__file__).resolve().parent
 BACKEND_DIR = APP_DIR.parent
@@ -33,14 +27,12 @@ import astro_agent  # noqa: E402
 import chart as chart_mod  # noqa: E402
 import cities as cities_mod  # noqa: E402
 import db as db_mod  # noqa: E402
-import emailer  # noqa: E402
 import llm as llm_mod  # noqa: E402
 import places as places_mod  # noqa: E402
 import report  # noqa: E402
 import rules as rules_mod  # noqa: E402
 import schemas  # noqa: E402
 import security  # noqa: E402
-import shop as shop_mod  # noqa: E402
 import state_store  # noqa: E402
 from config import get_settings  # noqa: E402
 
@@ -104,8 +96,6 @@ RAASHI_META = [
     ("Aquarius", "Kumbha", "कुंभ"),
     ("Pisces", "Meena", "मीन"),
 ]
-
-PHONE_RE = re.compile(r"^[0-9+\-\s()]{7,20}$")
 
 
 def _resolve_place(
@@ -213,67 +203,12 @@ def _serialize_chart(c: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def _validate_and_price_cart(items: list[schemas.CartItemIn], lang: str = "en") -> tuple[list[dict], int]:
-    products = {p["product_id"]: p for p in shop_mod.load_products(lang=lang)}
-    merged: dict[str, int] = {}
-    for it in items:
-        if it.product_id not in products:
-            raise HTTPException(status_code=400, detail=f"Unknown product ID: {it.product_id}")
-        merged[it.product_id] = merged.get(it.product_id, 0) + it.qty
-
-    lines = shop_mod.cart_lines(merged, list(products.values()))
-    if not lines:
-        raise HTTPException(status_code=400, detail="Cart is empty.")
-    total = shop_mod.cart_total(merged, list(products.values()))
-    return lines, total
-
-
-def _validate_checkout_contact(req: schemas.OrderCreateRequest) -> None:
-    if not req.name.strip():
-        raise HTTPException(status_code=400, detail="Please enter your name.")
-    if not PHONE_RE.match(req.phone.strip()):
-        raise HTTPException(status_code=400, detail="Please enter a valid phone number.")
-    if not shop_mod.EMAIL_RE.match(req.email.strip()):
-        raise HTTPException(status_code=400, detail="Please enter a valid email address.")
-    if len(req.address.strip()) < 8:
-        raise HTTPException(status_code=400, detail="Please enter a complete delivery address.")
-
-
-def _serialize_order_public(o: db_mod.Order) -> dict[str, Any]:
-    return {
-        "id": o.id,
-        "status": o.status,
-        "total": o.total,
-        "items": [{"name": it["name"], "qty": it["qty"]} for it in o.items],
-        "created_at": o.created_at.isoformat(),
-    }
-
-
-def _serialize_order_admin(o: db_mod.Order) -> dict[str, Any]:
-    return {
-        "id": o.id,
-        "reference": o.reference,
-        "items": o.items,
-        "total": o.total,
-        "name": o.name,
-        "phone": o.phone,
-        "email": o.email,
-        "address": o.address,
-        "language": o.language,
-        "status": o.status,
-        "razorpay_order_id": o.razorpay_order_id,
-        "razorpay_payment_id": o.razorpay_payment_id,
-        "created_at": o.created_at.isoformat(),
-    }
-
-
 def create_app() -> FastAPI:
     settings = get_settings()
     db_mod.validate_database_for_environment(
         settings.environment, settings.database_url, settings.database_url_configured
     )
     db_mod.init_db(settings.database_url)
-    db_mod.cleanup_expired_orders(settings.retention_days, settings.database_url)
 
     app = FastAPI(title="JyotishGPT API", version="1.0.0")
     app.add_middleware(security.MaxBodySizeMiddleware, max_bytes=65536)
@@ -286,9 +221,6 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-
-    if (DATA_DIR / "assets").exists():
-        app.mount("/api/assets", StaticFiles(directory=str(DATA_DIR / "assets")), name="assets")
 
     limiter = security.SlidingWindowLimiter()
     admin_throttle = security.AdminBruteForceThrottle()
@@ -316,15 +248,6 @@ def create_app() -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.get("/api/config")
-    def public_config() -> dict[str, Any]:
-        cfg = get_settings()
-        return {
-            "razorpay_enabled": cfg.razorpay_enabled,
-            "razorpay_key_id": cfg.razorpay_key_id if cfg.razorpay_enabled else None,
-            "retention_days": cfg.retention_days,
-        }
-
     @app.get("/api/health/llm", dependencies=[Depends(_require_admin)])
     def llm_health() -> dict[str, Any]:
         cfg = get_settings()
@@ -336,13 +259,11 @@ def create_app() -> FastAPI:
 
     @app.get("/api/stats")
     def stats() -> dict[str, int]:
-        products = shop_mod.load_products()
         place_total = places_mod.count_places()
         return {
             "cities": place_total,
             "places": place_total,
             "topics": len(TOPIC_EXAMPLES["en"]),
-            "products": len(products),
         }
 
     @app.get("/api/places/countries")
@@ -439,11 +360,6 @@ def create_app() -> FastAPI:
         history = [{"role": m.role, "content": m.content} for m in req.history]
         return raw_chart, place_info, history
 
-    def _attach_product_urls(payload: dict[str, Any]) -> dict[str, Any]:
-        for p in payload.get("related", []):
-            p["image_url"] = f"/api/assets/products/{p['product_id']}.svg"
-        return payload
-
     @app.post("/api/chat")
     def chat(request: Request, req: schemas.ChatRequest) -> Any:
         raw_chart, place_info, history = _prepare_chat_inputs(request, req)
@@ -458,13 +374,11 @@ def create_app() -> FastAPI:
                     history=history,
                     summary=req.summary,
                 ):
-                    if ev.get("type") == "done":
-                        _attach_product_urls(ev)
                     yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
 
             return StreamingResponse(_sse_gen(), media_type="text/event-stream")
 
-        reply = astro_agent.run_agent_chat(
+        return astro_agent.run_agent_chat(
             message=req.message,
             chart_data=raw_chart,
             city=place_info,
@@ -472,7 +386,6 @@ def create_app() -> FastAPI:
             history=history,
             summary=req.summary,
         )
-        return _attach_product_urls(reply)
 
     @app.post("/api/chat/stream")
     def chat_stream_endpoint(request: Request, req: schemas.ChatRequest) -> StreamingResponse:
@@ -487,8 +400,6 @@ def create_app() -> FastAPI:
                 history=history,
                 summary=req.summary,
             ):
-                if ev.get("type") == "done":
-                    _attach_product_urls(ev)
                 yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
 
         return StreamingResponse(_sse_gen(), media_type="text/event-stream")
@@ -603,209 +514,6 @@ def create_app() -> FastAPI:
             },
             **result,
         }
-
-    @app.get("/api/products")
-    def list_products(
-        lang: str = Query("en", pattern="^(en|hi)$"),
-        category: str = Query("All"),
-    ) -> dict[str, Any]:
-        all_products = shop_mod.load_products(lang=lang)
-        category_labels: dict[str, str] = {}
-        for p in all_products:
-            if p["category"] not in category_labels:
-                category_labels[p["category"]] = p.get("category_label") or p["category"]
-        categories = sorted(category_labels)
-        visible = [p for p in all_products if category == "All" or p["category"] == category]
-        for p in visible:
-            p["image_url"] = f"/api/assets/products/{p['product_id']}.svg"
-        return {
-            "categories": categories,
-            "category_labels": category_labels,
-            "products": visible,
-        }
-
-    @app.post("/api/orders")
-    def create_order(
-        request: Request,
-        req: schemas.OrderCreateRequest,
-        background_tasks: BackgroundTasks,
-        db: Session = Depends(db_mod.get_db),
-    ) -> dict[str, Any]:
-        cfg = get_settings()
-        limiter.check("orders", _client_ip(request), cfg.rate_limit_orders, window_seconds=60)
-        _validate_checkout_contact(req)
-        lines, total = _validate_and_price_cart(req.items, lang=req.language)
-        order_id = "JY-" + secrets.token_urlsafe(16)
-        ref_code = "JY-" + secrets.token_hex(4).upper()
-        order = db_mod.Order(
-            id=order_id,
-            reference=ref_code,
-            items=lines,
-            total=total,
-            name=req.name.strip(),
-            phone=req.phone.strip(),
-            email=req.email.strip(),
-            address=req.address.strip(),
-            language=req.language,
-            status="new",
-        )
-        db.add(order)
-        db.commit()
-        db.refresh(order)
-        background_tasks.add_task(emailer.send_order_emails, _serialize_order_admin(order), cfg)
-        return _serialize_order_public(order)
-
-    @app.get("/api/orders/{order_id}")
-    def get_order(order_id: str, db: Session = Depends(db_mod.get_db)) -> dict[str, Any]:
-        order = db.get(db_mod.Order, order_id)
-        if not order:
-            raise HTTPException(status_code=404, detail="Order not found.")
-        return _serialize_order_public(order)
-
-    @app.post("/api/payments/razorpay/order")
-    def razorpay_create_order(
-        request: Request,
-        req: schemas.OrderCreateRequest,
-        db: Session = Depends(db_mod.get_db),
-    ) -> dict[str, Any]:
-        cfg = get_settings()
-        limiter.check("orders", _client_ip(request), cfg.rate_limit_orders, window_seconds=60)
-        if not cfg.razorpay_enabled:
-            raise HTTPException(status_code=404, detail="Online payment is not enabled.")
-        _validate_checkout_contact(req)
-        lines, total = _validate_and_price_cart(req.items, lang=req.language)
-        ref_code = "JY-" + secrets.token_hex(4).upper()
-        resp = httpx.post(
-            "https://api.razorpay.com/v1/orders",
-            auth=(cfg.razorpay_key_id, cfg.razorpay_key_secret),
-            json={"amount": total * 100, "currency": "INR", "receipt": ref_code},
-            timeout=10.0,
-        )
-        resp.raise_for_status()
-        rp_order = resp.json()
-
-        pending = db_mod.PendingPayment(
-            razorpay_order_id=rp_order["id"],
-            reference=ref_code,
-            items=lines,
-            total=total,
-            name=req.name.strip(),
-            phone=req.phone.strip(),
-            email=req.email.strip(),
-            address=req.address.strip(),
-            language=req.language,
-        )
-        db.merge(pending)
-        db.commit()
-
-        return {
-            "razorpay_order_id": rp_order["id"],
-            "amount": rp_order["amount"],
-            "currency": rp_order["currency"],
-            "key_id": cfg.razorpay_key_id,
-            "items": lines,
-            "total": total,
-        }
-
-    @app.post("/api/payments/razorpay/verify")
-    def razorpay_verify(
-        request: Request,
-        req: schemas.RazorpayVerifyRequest,
-        background_tasks: BackgroundTasks,
-        db: Session = Depends(db_mod.get_db),
-    ) -> dict[str, Any]:
-        cfg = get_settings()
-        limiter.check("orders", _client_ip(request), cfg.rate_limit_orders, window_seconds=60)
-        if not cfg.razorpay_enabled:
-            raise HTTPException(status_code=404, detail="Online payment is not enabled.")
-
-        expected = hmac.new(
-            cfg.razorpay_key_secret.encode("utf-8"),
-            f"{req.razorpay_order_id}|{req.razorpay_payment_id}".encode("utf-8"),
-            hashlib.sha256,
-        ).hexdigest()
-        if not hmac.compare_digest(expected, req.razorpay_signature):
-            raise HTTPException(status_code=400, detail="Payment signature verification failed.")
-
-        # Idempotent replay check before contacting Razorpay API
-        existing = (
-            db.query(db_mod.Order)
-            .filter(db_mod.Order.razorpay_payment_id == req.razorpay_payment_id)
-            .first()
-        )
-        if existing:
-            return _serialize_order_public(existing)
-
-        pending = db.get(db_mod.PendingPayment, req.razorpay_order_id)
-        if not pending:
-            raise HTTPException(status_code=404, detail="Payment order not found.")
-
-        # Confirm capture status and exact amount with Razorpay API using stored total
-        pay_resp = httpx.get(
-            f"https://api.razorpay.com/v1/payments/{req.razorpay_payment_id}",
-            auth=(cfg.razorpay_key_id, cfg.razorpay_key_secret),
-            timeout=10.0,
-        )
-        if pay_resp.status_code != 200:
-            raise HTTPException(status_code=400, detail="Could not confirm payment with payment gateway.")
-        pay_data = pay_resp.json()
-        if pay_data.get("status") != "captured":
-            raise HTTPException(status_code=400, detail="Payment has not been captured.")
-        if pay_data.get("order_id") and pay_data.get("order_id") != req.razorpay_order_id:
-            raise HTTPException(status_code=400, detail="Payment order mismatch.")
-        if int(pay_data.get("amount", -1)) != pending.total * 100 or pay_data.get("currency", "INR") != "INR":
-            raise HTTPException(status_code=400, detail="Payment amount mismatch.")
-
-        order_id = "JY-" + secrets.token_urlsafe(16)
-        order = db_mod.Order(
-            id=order_id,
-            reference=pending.reference,
-            items=pending.items,
-            total=pending.total,
-            name=pending.name,
-            phone=pending.phone,
-            email=pending.email,
-            address=pending.address,
-            language=pending.language,
-            status="confirmed",
-            razorpay_order_id=req.razorpay_order_id,
-            razorpay_payment_id=req.razorpay_payment_id,
-        )
-        db.add(order)
-        try:
-            db.commit()
-        except IntegrityError:
-            db.rollback()
-            raced = (
-                db.query(db_mod.Order)
-                .filter(db_mod.Order.razorpay_payment_id == req.razorpay_payment_id)
-                .first()
-            )
-            if raced:
-                return _serialize_order_public(raced)
-            raise
-        db.refresh(order)
-        background_tasks.add_task(emailer.send_order_emails, _serialize_order_admin(order), cfg)
-        return _serialize_order_public(order)
-
-    @app.get("/api/admin/orders", dependencies=[Depends(_require_admin)])
-    def admin_list_orders(db: Session = Depends(db_mod.get_db)) -> dict[str, list[dict[str, Any]]]:
-        rows = db.query(db_mod.Order).order_by(db_mod.Order.created_at.desc()).all()
-        return {"orders": [_serialize_order_admin(r) for r in rows]}
-
-    @app.patch("/api/admin/orders/{order_id}", dependencies=[Depends(_require_admin)])
-    def admin_update_order(
-        order_id: str,
-        patch: schemas.AdminOrderStatusPatch,
-        db: Session = Depends(db_mod.get_db),
-    ) -> dict[str, Any]:
-        order = db.get(db_mod.Order, order_id)
-        if not order:
-            raise HTTPException(status_code=404, detail="Order not found.")
-        order.status = patch.status
-        db.commit()
-        db.refresh(order)
-        return _serialize_order_admin(order)
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
     def unknown_api_route(rest: str) -> None:

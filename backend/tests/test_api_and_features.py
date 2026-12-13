@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import re
 
 import pytest
@@ -12,7 +10,6 @@ from fastapi.testclient import TestClient
 import chart
 import db as db_mod
 import main as main_mod
-import shop
 
 FORBIDDEN_WORDS = [
     "demo", "mock", "lorem", "offline", "template",
@@ -47,32 +44,25 @@ def _collect_strings(obj) -> list[str]:
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
-    db_path = tmp_path / "test_orders.db"
+    db_path = tmp_path / "test_state.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_path}")
     monkeypatch.setenv("ADMIN_TOKEN", "test-secret-token")
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.delenv("RAZORPAY_KEY_ID", raising=False)
-    monkeypatch.delenv("RAZORPAY_KEY_SECRET", raising=False)
-    monkeypatch.delenv("OWNER_EMAIL", raising=False)
     db_mod.init_db(f"sqlite:///{db_path}")
     app = main_mod.create_app()
     return TestClient(app)
 
 
-def test_stats_and_config_and_forbidden_words_absent(client):
+def test_stats_and_forbidden_words_absent(client):
     stats = client.get("/api/stats").json()
     assert stats["cities"] == main_mod.places_mod.count_places()
     assert stats["cities"] > 145
     assert "rules" not in stats
+    assert "products" not in stats
     assert stats["topics"] == 12
-    assert stats["products"] == 8
 
-    cfg = client.get("/api/config").json()
-    assert cfg["razorpay_enabled"] is False
-    assert cfg["razorpay_key_id"] is None
-
-    for url in ["/api/stats", "/api/config", "/api/places/popular", "/api/topics?lang=en",
-                "/api/topics?lang=hi", "/api/products?lang=en", "/api/products?lang=hi",
+    for url in ["/api/stats", "/api/places/popular", "/api/topics?lang=en",
+                "/api/topics?lang=hi",
                 "/api/panchang?date=2025-01-01&city=Delhi",
                 "/api/horoscope?moon_sign=Pisces&day=today&city=Delhi&lang=en",
                 "/api/horoscope?moon_sign=Pisces&day=tomorrow&city=Delhi&lang=hi"]:
@@ -101,20 +91,12 @@ def test_chart_chat_referral_and_plain_summary_fallback(client):
     assert rt.status_code == 200
     body = rt.json()
     assert body["is_referral"] is False
+    assert "related" not in body
     assert "please try again shortly" in body["content"].lower()
     assert "Mahadasha" in body["content"]
     assert len(body["chips"]) >= 3
     for s in _collect_strings(body):
         assert not FORBIDDEN_RE.search(s), f"Forbidden word in chat: {s}"
-
-
-def test_hindi_products_coverage():
-    en_prods = shop.load_products(lang="en")
-    hi_prods = shop.load_products(lang="hi")
-    assert len(en_prods) == len(hi_prods) == 8
-    for ep, hp in zip(en_prods, hi_prods, strict=False):
-        assert ep["product_id"] == hp["product_id"]
-        assert hp["name"] != ep["name"]
 
 
 def test_panchang_full_fields_for_known_date(client):
@@ -168,102 +150,3 @@ def test_pdf_download_endpoint(client):
     assert resp.headers["content-type"] == "application/pdf"
     assert resp.content.startswith(b"%PDF")
 
-
-def test_orders_server_pricing_admin_auth_and_razorpay_verification(client, monkeypatch):
-    # Create order (server calculates 2 * 450 + 350 = 1250)
-    resp = client.post("/api/orders", json={
-        "items": [{"product_id": "P01", "qty": 2}, {"product_id": "P05", "qty": 1}],
-        "name": "Asha Rao",
-        "phone": "+91 9876543210",
-        "email": "asha@example.com",
-        "address": "12 MG Road, Bengaluru 560001",
-        "language": "en",
-    })
-    assert resp.status_code == 200
-    order = resp.json()
-    assert order["total"] == 1250
-    assert order["status"] == "new"
-    for s in _collect_strings(order):
-        assert not FORBIDDEN_RE.search(s)
-
-    # Fetch confirmation
-    got = client.get(f"/api/orders/{order['id']}")
-    assert got.status_code == 200
-    assert got.json()["id"] == order["id"]
-
-    # Admin auth required
-    assert client.get("/api/admin/orders").status_code == 401
-    assert client.get("/api/admin/orders", headers={"X-Admin-Token": "wrong"}).status_code == 401
-
-    adm_list = client.get("/api/admin/orders", headers={"X-Admin-Token": "test-secret-token"})
-    assert adm_list.status_code == 200
-    assert len(adm_list.json()["orders"]) == 1
-
-    patched = client.patch(
-        f"/api/admin/orders/{order['id']}",
-        json={"status": "confirmed"},
-        headers={"X-Admin-Token": "test-secret-token"},
-    )
-    assert patched.status_code == 200
-    assert patched.json()["status"] == "confirmed"
-
-    # Razorpay signature verification when enabled
-    monkeypatch.setenv("RAZORPAY_KEY_ID", "rzp_test_123")
-    monkeypatch.setenv("RAZORPAY_KEY_SECRET", "rzp_secret_xyz")
-    assert client.get("/api/config").json()["razorpay_enabled"] is True
-
-    rp_order_id = "order_RP123"
-    rp_pay_id = "pay_RP456"
-
-    class _FakeResp:
-        def __init__(self, status_code: int, payload: dict):
-            self.status_code = status_code
-            self._payload = payload
-
-        def raise_for_status(self):
-            pass
-
-        def json(self):
-            return self._payload
-
-    import httpx
-    monkeypatch.setattr(httpx, "post", lambda *a, **kw: _FakeResp(200, {"id": rp_order_id, "amount": 65000, "currency": "INR"}))
-    monkeypatch.setattr(httpx, "get", lambda *a, **kw: _FakeResp(200, {"id": rp_pay_id, "order_id": rp_order_id, "status": "captured", "amount": 65000, "currency": "INR"}))
-
-    client.post("/api/payments/razorpay/order", json={
-        "items": [{"product_id": "P03", "qty": 1}],
-        "name": "Asha Rao",
-        "phone": "9876543210",
-        "email": "asha@example.com",
-        "address": "12 MG Road, Bengaluru 560001",
-        "language": "en",
-    })
-
-    bad_verify = client.post("/api/payments/razorpay/verify", json={
-        "items": [{"product_id": "P03", "qty": 1}],
-        "name": "Asha Rao",
-        "phone": "9876543210",
-        "email": "asha@example.com",
-        "address": "12 MG Road, Bengaluru 560001",
-        "language": "en",
-        "razorpay_order_id": rp_order_id,
-        "razorpay_payment_id": rp_pay_id,
-        "razorpay_signature": "000000000000",
-    })
-    assert bad_verify.status_code == 400
-
-    good_sig = hmac.new(b"rzp_secret_xyz", f"{rp_order_id}|{rp_pay_id}".encode("utf-8"), hashlib.sha256).hexdigest()
-    good_verify = client.post("/api/payments/razorpay/verify", json={
-        "items": [{"product_id": "P03", "qty": 1}],
-        "name": "Asha Rao",
-        "phone": "9876543210",
-        "email": "asha@example.com",
-        "address": "12 MG Road, Bengaluru 560001",
-        "language": "en",
-        "razorpay_order_id": rp_order_id,
-        "razorpay_payment_id": rp_pay_id,
-        "razorpay_signature": good_sig,
-    })
-    assert good_verify.status_code == 200
-    assert good_verify.json()["status"] == "confirmed"
-    assert good_verify.json()["total"] == 650

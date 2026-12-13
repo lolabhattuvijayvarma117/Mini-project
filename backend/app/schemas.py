@@ -76,33 +76,3 @@ class ChatRequest(BaseModel):
 class MatchingRequest(BaseModel):
     partner_a: BirthInput
     partner_b: BirthInput
-
-
-class CartItemIn(BaseModel):
-    product_id: str
-    qty: int = Field(..., ge=1, le=99)
-
-
-class OrderCreateRequest(BaseModel):
-    items: list[CartItemIn] = Field(..., min_length=1)
-    name: str = Field(..., min_length=2, max_length=120)
-    phone: str = Field(..., min_length=7, max_length=24)
-    email: str = Field(..., min_length=5, max_length=160)
-    address: str = Field(..., min_length=8, max_length=500)
-    language: Literal["en", "hi"] = "en"
-
-
-class RazorpayVerifyRequest(BaseModel):
-    razorpay_order_id: str = Field(..., min_length=3, max_length=100)
-    razorpay_payment_id: str = Field(..., min_length=3, max_length=100)
-    razorpay_signature: str = Field(..., min_length=10, max_length=200)
-    items: list[CartItemIn] | None = None
-    name: str | None = None
-    phone: str | None = None
-    email: str | None = None
-    address: str | None = None
-    language: Literal["en", "hi"] | None = None
-
-
-class AdminOrderStatusPatch(BaseModel):
-    status: Literal["new", "confirmed", "shipped", "cancelled"]

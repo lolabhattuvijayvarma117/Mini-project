@@ -32,21 +32,11 @@ class Settings:
     database_url_configured: bool
     redis_url: str
     admin_token: str
-    owner_email: str
-    smtp_host: str
-    smtp_port: int
-    smtp_user: str
-    smtp_password: str
-    smtp_from: str
-    resend_api_key: str
-    razorpay_key_id: str
-    razorpay_key_secret: str
     cors_origins: list[str]
     trusted_proxies: list[str]
     places_rate_limit: int = 180
     places_rate_window: int = 60
     rate_limit_chat: int = 20
-    rate_limit_orders: int = 5
     rate_limit_admin: int = 10
     rate_limit_chart: int = 30
     max_messages_per_session: int = 40
@@ -72,11 +62,6 @@ class Settings:
     openrouter_daily_cap: int = 500
     ollama_daily_cap: int = 5000
     anthropic_daily_cap: int = 500
-    retention_days: int = 365
-
-    @property
-    def razorpay_enabled(self) -> bool:
-        return bool(self.razorpay_key_id and self.razorpay_key_secret)
 
     @property
     def is_production(self) -> bool:
@@ -123,21 +108,11 @@ def get_settings() -> Settings:
         database_url_configured=db_configured,
         redis_url=os.environ.get("REDIS_URL", "").strip(),
         admin_token=os.environ.get("ADMIN_TOKEN", "").strip(),
-        owner_email=os.environ.get("OWNER_EMAIL", "").strip(),
-        smtp_host=os.environ.get("SMTP_HOST", "").strip(),
-        smtp_port=_int_env("SMTP_PORT", 587),
-        smtp_user=os.environ.get("SMTP_USER", "").strip(),
-        smtp_password=os.environ.get("SMTP_PASSWORD", "").strip(),
-        smtp_from=os.environ.get("SMTP_FROM", "orders@jyotishgpt.local").strip(),
-        resend_api_key=os.environ.get("RESEND_API_KEY", "").strip(),
-        razorpay_key_id=os.environ.get("RAZORPAY_KEY_ID", "").strip(),
-        razorpay_key_secret=os.environ.get("RAZORPAY_KEY_SECRET", "").strip(),
         cors_origins=origins,
         trusted_proxies=trusted,
         places_rate_limit=_int_env("PLACES_RATE_LIMIT", 180),
         places_rate_window=_int_env("PLACES_RATE_WINDOW", 60),
         rate_limit_chat=_int_env("RATE_LIMIT_CHAT", 20),
-        rate_limit_orders=_int_env("RATE_LIMIT_ORDERS", 5),
         rate_limit_admin=_int_env("RATE_LIMIT_ADMIN", 10),
         rate_limit_chart=_int_env("RATE_LIMIT_CHART", 30),
         max_messages_per_session=_int_env("MAX_MESSAGES_PER_SESSION", 40),
@@ -163,5 +138,4 @@ def get_settings() -> Settings:
         openrouter_daily_cap=_int_env("OPENROUTER_DAILY_CAP", default_daily_cap),
         ollama_daily_cap=_int_env("OLLAMA_DAILY_CAP", 5000),
         anthropic_daily_cap=_int_env("ANTHROPIC_DAILY_CAP", default_daily_cap),
-        retention_days=_int_env("RETENTION_DAYS", 365),
     )

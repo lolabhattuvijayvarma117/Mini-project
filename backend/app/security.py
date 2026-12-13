@@ -278,22 +278,14 @@ class SecurityHeadersMiddleware:
         from config import get_settings
 
         cfg = get_settings()
-        script_src = "'self'"
-        frame_src = "'self'"
-        connect_src = "'self'"
-        if cfg.razorpay_enabled:
-            script_src += " https://checkout.razorpay.com"
-            frame_src += " https://api.razorpay.com https://checkout.razorpay.com"
-            connect_src += " https://api.razorpay.com https://lumberjack.razorpay.com"
-
         csp = (
             "default-src 'self'; "
-            f"script-src {script_src}; "
+            "script-src 'self'; "
             "style-src 'self' 'unsafe-inline'; "
             "font-src 'self' data:; "
             "img-src 'self' data:; "
-            f"connect-src {connect_src}; "
-            f"frame-src {frame_src}; "
+            "connect-src 'self'; "
+            "frame-src 'self'; "
             "object-src 'none'; "
             "base-uri 'self'; "
             "frame-ancestors 'none'"

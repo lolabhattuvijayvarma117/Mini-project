@@ -12,7 +12,6 @@ __pycache__
 backend/data/rag_model
 backend/data/rag_index.npz
 backend/data/rag_meta.json
-backend/data/orders.json
 frontend/node_modules
 frontend/dist
 frontend/playwright-report

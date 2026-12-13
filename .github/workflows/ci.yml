@@ -35,6 +35,8 @@ jobs:
         run: |
           pip install ruff
           ruff check backend scripts
+      - name: Scan repo for removed e-commerce tokens
+        run: python scripts/check_no_shop.py
       - name: Run pytest (includes fake-client LLM & safety regression suite)
         run: python -m pytest backend/tests -v
 

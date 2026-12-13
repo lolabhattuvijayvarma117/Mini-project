@@ -224,32 +224,27 @@ def test_tools_mode_loop_caps_at_3_iterations_and_executes_all_tools(tmp_path, m
         "get_panchang",
         "get_doshas",
         "match_partner",
-        "suggest_products",
     }
 
-    # Verify all 9 core tool executions & blocked-topic enforcement
+    # Verify all 8 core tool executions
     chart_data = _sample_chart()
     city = _sample_city()
-    blocked_money = json.loads(astro_agent._execute_tool("suggest_products", {"topic": "money"}, chart_data, city, "en", [], []))
-    assert blocked_money["products"] == []
-    allowed_spirit = json.loads(astro_agent._execute_tool("suggest_products", {"topic": "personality"}, chart_data, city, "en", [], []))
-    assert len(allowed_spirit["products"]) >= 1
 
-    bc = json.loads(astro_agent._execute_tool("get_birth_chart", {}, chart_data, city, "en", [], []))
+    bc = json.loads(astro_agent._execute_tool("get_birth_chart", {}, chart_data, city, "en", []))
     assert bc["lagna"] == chart_data["lagna"]
-    pd = json.loads(astro_agent._execute_tool("get_planet_details", {"planet": "Moon"}, chart_data, city, "en", [], []))
+    pd = json.loads(astro_agent._execute_tool("get_planet_details", {"planet": "Moon"}, chart_data, city, "en", []))
     assert pd["sign"] == chart_data["moon_sign"]
-    dt = json.loads(astro_agent._execute_tool("get_dasha_timeline", {}, chart_data, city, "en", [], []))
+    dt = json.loads(astro_agent._execute_tool("get_dasha_timeline", {}, chart_data, city, "en", []))
     assert len(dt["timeline"]) >= 9
-    ud = json.loads(astro_agent._execute_tool("get_upcoming_dasha_changes", {"months": 12}, chart_data, city, "en", [], []))
+    ud = json.loads(astro_agent._execute_tool("get_upcoming_dasha_changes", {"months": 12}, chart_data, city, "en", []))
     assert "changes_next_12m" in ud
-    tr = json.loads(astro_agent._execute_tool("get_transits", {"date": "2026-12-13"}, chart_data, city, "en", [], []))
+    tr = json.loads(astro_agent._execute_tool("get_transits", {"date": "2026-12-13"}, chart_data, city, "en", []))
     assert len(tr["planets"]) == 9
-    pn = json.loads(astro_agent._execute_tool("get_panchang", {"date": "2026-12-13"}, chart_data, city, "en", [], []))
+    pn = json.loads(astro_agent._execute_tool("get_panchang", {"date": "2026-12-13"}, chart_data, city, "en", []))
     assert "tithi" in pn and "sunrise_local" in pn
-    ds = json.loads(astro_agent._execute_tool("get_doshas", {}, chart_data, city, "en", [], []))
+    ds = json.loads(astro_agent._execute_tool("get_doshas", {}, chart_data, city, "en", []))
     assert len(ds["doshas"]) == 3
-    mp = json.loads(astro_agent._execute_tool("match_partner", {"partner_birth": {"name": "Raj", "birth_date": "1994-05-10", "birth_time": "09:00", "city": "Mumbai"}}, chart_data, city, "en", [], []))
+    mp = json.loads(astro_agent._execute_tool("match_partner", {"partner_birth": {"name": "Raj", "birth_date": "1994-05-10", "birth_time": "09:00", "city": "Mumbai"}}, chart_data, city, "en", []))
     assert mp["max_total"] == 36
 
     # Verify optional classical search tool activates ONLY when verified passages exist
